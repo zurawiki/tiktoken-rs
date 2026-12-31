@@ -8,6 +8,11 @@ on:
     schedule:
         - cron: "37 6 * * 1-5"
 
+# Only supersede older PR runs. Never cancel a release in progress.
+concurrency:
+    group: ci-caller-${{ github.event.pull_request.number || github.run_id }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
     contents: read
 
@@ -33,6 +38,7 @@ jobs:
                     - target: x86_64-unknown-linux-gnu
                       os: ubuntu-latest
                       toolchain: 1.85.0
+        timeout-minutes: 30
         runs-on: ${{ matrix.os }}
         env:
             CARGO_BUILD_TARGET: ${{ matrix.target }}
@@ -40,6 +46,7 @@ jobs:
         steps:
             - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
               with:
+                  persist-credentials: false
                   submodules: recursive
 
             - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
@@ -49,18 +56,17 @@ jobs:
 
             - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
 
-            - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
-              env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
             - run: cargo test
-            - run: just build test
+            - run: cargo build
+            - run: cargo test --all-features
 
     lint:
+        timeout-minutes: 30
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
               with:
+                  persist-credentials: false
                   submodules: recursive
 
             - uses: dtolnay/rust-toolchain@5b842231ba77f5c045dba54ac5560fed2db780e2 # nightly
@@ -69,61 +75,70 @@ jobs:
 
             - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
 
-            - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
-              env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-            - run: just lint
+            - run: cargo +nightly fmt --all -- --check
+            - run: cargo +nightly clippy --all-features --all-targets -- -D warnings --allow deprecated
 
     should-publish:
-        name: Check if version changed
+        name: Check crates.io for the current version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'zurawiki/tiktoken-rs'
+        timeout-minutes: 30
         runs-on: ubuntu-latest
         outputs:
-            is_new_version: ${{ steps.check.outputs.is_new_version }}
             publish_tag: ${{ steps.check.outputs.publish_tag }}
         steps:
             - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
               with:
-                  submodules: recursive
-
-            - uses: dtolnay/rust-toolchain@5b842231ba77f5c045dba54ac5560fed2db780e2 # nightly
-
-            - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+                  persist-credentials: false
 
             - id: check
+              shell: bash
               run: |
-                  CURRENT_VERSION="$(./scripts/get_current_version.sh tiktoken-rs)"
-                  echo "Current version: $CURRENT_VERSION"
-
-                  SPARSE_INDEX_URL="https://index.crates.io/ti/kt/tiktoken-rs"
-                  INDEX_FILE="$RUNNER_TEMP/tiktoken-rs-index"
-                  curl --fail --silent --show-error --retry 3 \
-                      -H "User-Agent: tiktoken-rs-ci (https://github.com/zurawiki/tiktoken-rs)" \
-                      --output "$INDEX_FILE" "$SPARSE_INDEX_URL"
-                  PUBLISHED="$(jq -s --arg version "$CURRENT_VERSION" '
-                      if length == 0 or any(.[]; (.vers | type) != "string") then
-                          error("Invalid crates.io index response")
-                      else
-                          any(.[]; .vers == $version)
-                      end
-                  ' "$INDEX_FILE")"
-                  if [[ "$PUBLISHED" == true ]]; then
-                    echo "Version $CURRENT_VERSION already published"
-                    echo "is_new_version=no" >> "$GITHUB_OUTPUT"
+                  version="$(./scripts/get_current_version.sh tiktoken-rs)"
+                  published="$(curl --fail --silent --show-error --retry 3 https://index.crates.io/ti/kt/tiktoken-rs |
+                      jq -sr --arg version "$version" '
+                          if length > 0 and all(.name == "tiktoken-rs" and (.vers | type == "string"))
+                          then any(.vers == $version)
+                          else error("Invalid crates.io index response")
+                          end')"
+                  if [[ "$published" == true ]]; then
+                      echo "Version $version already published"
                   else
-                    echo "Version $CURRENT_VERSION is new"
-                    echo "is_new_version=yes" >> "$GITHUB_OUTPUT"
-                    echo "publish_tag=v$CURRENT_VERSION" >> "$GITHUB_OUTPUT"
+                      echo "publish_tag=v$version" >> "$GITHUB_OUTPUT"
                   fi
+
+            # Verify the package before granting any publishing permissions.
+            - if: steps.check.outputs.publish_tag != ''
+              run: cargo +stable publish --dry-run -p tiktoken-rs --registry crates-io
+
+    publish:
+        name: Publish to crates.io
+        needs: [test, lint, should-publish]
+        if: needs.should-publish.outputs.publish_tag != ''
+        timeout-minutes: 30
+        runs-on: ubuntu-latest
+        environment: crates-io
+        concurrency: crates-io-${{ needs.should-publish.outputs.publish_tag }}
+        permissions:
+            contents: read
+            id-token: write
+        steps:
+            - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+              with:
+                  persist-credentials: false
+
+            - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+              id: auth
+
+            # Avoid running dependency build scripts with publishing credentials.
+            - run: cargo +stable publish --no-verify -p tiktoken-rs --registry crates-io
+              env:
+                  CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 
     release:
         name: Release
-        needs: [test, lint, should-publish]
-        if: needs.should-publish.outputs.is_new_version == 'yes' && github.ref == 'refs/heads/main'
+        needs: [should-publish, publish]
         permissions:
             contents: write
         uses: ./.github/workflows/release.yml
         with:
             publish-tag: ${{ needs.should-publish.outputs.publish_tag }}
-        secrets:
-            CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
