@@ -213,8 +213,19 @@ println!("Remaining context: {}", remaining_context);
 
 ### Context sizes
 
-`get_context_size` uses the GPT-6 family default for any name beginning with
-`gpt-6`, including variants and snapshots. The [OpenAI tokenizer](https://developers.openai.com/api/docs/tokenizer)
+Registered releases and supported dated snapshots take priority. For an
+unlisted GPT version from 5.4 onward, the library can reuse the newest
+earlier model with the same variant, up to one major generation beyond the
+catalog. For example, a hypothetical newer `-mini` inherits a previous
+`-mini` window. The base, `-chat-latest`, and `-codex-spark` variants are
+matched separately. Fine-tuned IDs use their base model.
+
+Use [`model::estimated_from`] to inspect the source of a version estimate.
+Existing family prefix rules still apply if there is no matching release.
+Inferred names stay out of [`tokenizer::model_names`]. Verify the encoding
+and context window before relying on an estimate for a hard budget.
+
+The [OpenAI tokenizer](https://developers.openai.com/api/docs/tokenizer)
 groups GPT-6.x with GPT-5.x. This crate maps those families to `o200k_base`.
 GPT-6 support extends the mappings in upstream tiktoken 0.14.0.
 

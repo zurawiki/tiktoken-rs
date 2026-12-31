@@ -18,7 +18,7 @@ pub(super) const MODELS: &[Model] = &[
     release("gpt-6-cyber", O200kBase, 1_050_000),
     release("gpt-6-sol", O200kBase, 1_050_000),
     release("gpt-6-luna", O200kBase, 1_050_000),
-    exact("gpt-6", O200kBase, None),
+    exact("gpt-6", O200kBase, Some(1_050_000)),
     // reasoning
     exact("o1", O200kBase, None),
     release("o1-mini", O200kBase, 128_000),
@@ -164,7 +164,8 @@ pub(super) const TOKENIZER_PREFIXES: &[(&str, Tokenizer)] = &[
 // These compatibility rules also cover model names with no registered encoding.
 // The longest matching prefix wins regardless of row order.
 pub(super) const CONTEXT_PREFIXES: &[(&str, usize)] = &[
-    ("gpt-6", 1_050_000),
+    ("gpt-6-", 1_050_000),
+    ("gpt-6.", 1_050_000),
     ("gpt-5", 400_000),
     ("gpt-5.4", 1_050_000),
     ("gpt-5.4-mini", 400_000),
