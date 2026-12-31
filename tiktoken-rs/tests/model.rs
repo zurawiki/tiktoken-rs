@@ -247,3 +247,34 @@ fn registered_entries_and_unrelated_names_are_never_extrapolated() {
         assert_eq!(get_tokenizer(id), None, "{id}");
     }
 }
+
+#[test]
+fn open_weight_models_are_listed_with_their_own_context_windows() {
+    use tiktoken_rs::tokenizer::{Tokenizer, get_tokenizer, model_names};
+
+    for id in ["gpt-oss-safeguard-20b", "gpt-oss-safeguard-120b"] {
+        assert!(model_names().any(|name| name == id));
+        assert_eq!(get_tokenizer(id), Some(Tokenizer::O200kHarmony));
+        assert_eq!(get_context_size(id), Some(131_072));
+    }
+
+    for id in [
+        "EleutherAI/gpt-neo-125m",
+        "EleutherAI/gpt-neo-1.3B",
+        "EleutherAI/gpt-neo-2.7B",
+    ] {
+        assert!(model_names().any(|name| name == id));
+        assert_eq!(get_tokenizer(id), Some(Tokenizer::Gpt2));
+        assert_eq!(get_context_size(id), Some(2048));
+        // Hugging Face tokenizers 0.21.4 with each publisher vocabulary and merge file.
+        let bpe = tiktoken_rs::bpe_for_model(id).unwrap();
+        assert_eq!(
+            bpe.encode_with_special_tokens("Hello, 世界!\n<|endoftext|>"),
+            [15496, 11, 220, 10310, 244, 45911, 234, 0, 198, 50256]
+        );
+    }
+    for id in ["EleutherAI/gpt-neox-20b", "EleutherAI/gpt-neo-125m-extra"] {
+        assert_eq!(get_tokenizer(id), None);
+        assert_eq!(get_context_size(id), None);
+    }
+}

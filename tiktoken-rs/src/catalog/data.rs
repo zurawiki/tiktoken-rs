@@ -30,6 +30,9 @@ pub(super) const MODELS: &[Model] = &[
     release("o4-mini-deep-research", O200kBase, 200_000),
     exact("gpt-oss-20b", O200kHarmony, Some(131_072)),
     exact("gpt-oss-120b", O200kHarmony, Some(131_072)),
+    // Same tokenizer as GPT-OSS. See docs/model-sources.md for the pinned files.
+    exact("gpt-oss-safeguard-20b", O200kHarmony, Some(131_072)),
+    exact("gpt-oss-safeguard-120b", O200kHarmony, Some(131_072)),
     exact("o3", O200kBase, None),
     exact("o4-mini", O200kBase, None),
     // chat
@@ -138,6 +141,10 @@ pub(super) const MODELS: &[Model] = &[
     // https://github.com/openai/gpt-2/blob/master/src/model.py (n_ctx)
     exact("gpt2", Gpt2, Some(1024)),
     exact("gpt-2", Gpt2, Some(1024)), // Maintains consistency with gpt-4
+    // Local extensions with the original GPT-2 vocabulary and merge rules.
+    exact("EleutherAI/gpt-neo-125m", Gpt2, Some(2048)),
+    exact("EleutherAI/gpt-neo-1.3B", Gpt2, Some(2048)),
+    exact("EleutherAI/gpt-neo-2.7B", Gpt2, Some(2048)),
 ];
 
 // Upstream tokenizer prefixes. Do not infer a tokenizer from context size.

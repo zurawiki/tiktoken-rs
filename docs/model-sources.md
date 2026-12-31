@@ -37,3 +37,17 @@ Older GPT-3 and Codex fallback values are retained for compatibility where
 the current OpenAI reference no longer documents a window. Some legacy
 encodings have no known context limit. Those return `None`. A successful
 encoding lookup does not certify a context limit.
+
+## Open-weight models
+
+- The published `tokenizer.json` files for [Safeguard 20B](https://huggingface.co/openai/gpt-oss-safeguard-20b/tree/8a11e17b25c973a24099d4016bf2e17dd7ec1574)
+  and [Safeguard 120B](https://huggingface.co/openai/gpt-oss-safeguard-120b/tree/3c7391182603991a904031244e7822488c67796d)
+  have the same SHA-256 as [GPT-OSS 20B](https://huggingface.co/openai/gpt-oss-20b/tree/6cee5e81ee83917806bbde320786a8fb61efebee).
+  Both configs set `max_position_embeddings` to 131,072.
+- EleutherAI GPT-Neo [125M](https://huggingface.co/EleutherAI/gpt-neo-125m/tree/21def0189f5705e2521767faed922f1f15e7d7db),
+  [1.3B](https://huggingface.co/EleutherAI/gpt-neo-1.3B/tree/dbe59a7f4a88d01d1ba9798d78dbe3fe038792c8)
+  and [2.7B](https://huggingface.co/EleutherAI/gpt-neo-2.7B/tree/e24fa291132763e59f4a5422741b424fb5d59056)
+  have 2,048 positions. Their parsed vocabularies and ordered merges match
+  `assets/encoder.json` and `assets/vocab.bpe` in the crate. These exact IDs
+  are local additions. Check added tokens and whitespace handling before
+  extending the mapping to other models.
