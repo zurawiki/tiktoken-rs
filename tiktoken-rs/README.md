@@ -14,7 +14,7 @@ This library provides a set of ready-made tokenizer libraries for working with G
 
 This library is built on top of the `tiktoken` library and includes some additional features and enhancements for ease of use with Rust code.
 
-Supports all current OpenAI models including GPT-5.4, GPT-5, GPT-4.1, GPT-4o, o1, o3, o4-mini, and gpt-oss models.
+Supported OpenAI models include GPT-5.4, GPT-5, GPT-4.1, GPT-4o, o1, o3, o4-mini, and gpt-oss models.
 
 > **Scope:** This crate is focused on OpenAI tokenizers (tiktoken). For non-OpenAI models
 > (Llama, Gemini, Mistral, etc.), use the [HuggingFace `tokenizers`](https://crates.io/crates/tokenizers) crate.
@@ -25,15 +25,15 @@ For full working examples for all supported features, see the [examples](https:/
 
 # Usage
 
-1. Install this tool locally with `cargo`
+Add the library to your project:
 
 ```sh
 cargo add tiktoken-rs
 ```
 
-Then in your rust code, call the API
+Use the examples below in your Rust code.
 
-## Counting token length
+## Counting tokens
 
 ```rust
 use tiktoken_rs::o200k_base;
@@ -57,7 +57,11 @@ let tokens = bpe.encode_with_special_tokens(
 println!("Token count: {}", tokens.len());
 ```
 
-## Upgrading `encode` calls
+To check a token budget, use `bpe.count_ordinary_up_to(text, limit)`. It returns
+`Some(exact_count)` when the text fits (including at the limit) and `None` when
+the count exceeds the limit. It treats markers such as `<|endoftext|>` as ordinary text.
+
+## Encoding text
 
 `CoreBPE::encode` mirrors upstream `tiktoken` and returns a `Result`.
 Propagate or unwrap the result before using the tokens:
@@ -71,9 +75,7 @@ let (tokens, last_piece_token_len) = bpe.encode("hello <|endoftext|>", &allowed)
 ```
 
 The generic `encode_as` and `count` helpers also return `Result`.
-This release also follows upstream's Rust 2024 core, so projects need
-Rust 1.85 or newer. That floor comes from the vendored upstream code,
-not from a direct dependency MSRV.
+The crate requires Rust 1.85 or newer.
 
 ## Decoding externally supplied token IDs
 
@@ -93,7 +95,13 @@ let pieces = bpe._decode_native_and_split(tokens)
 # Ok::<(), tiktoken_rs::DecodeKeyError>(())
 ```
 
-## Counting max_tokens parameter for a chat completion request
+## Estimating remaining context for a chat completion request
+
+`get_chat_completion_max_tokens` estimates the context capacity available after
+accounting for the input messages. Cap the result at the model's documented
+maximum output length before setting `max_tokens` or `max_completion_tokens`.
+Context windows and output limits are listed in the
+[OpenAI model documentation](https://developers.openai.com/api/docs/models).
 
 ```rust
 use tiktoken_rs::{get_chat_completion_max_tokens, ChatCompletionRequestMessage};
@@ -115,15 +123,17 @@ let messages = vec![
         ..Default::default()
     },
 ];
-let max_tokens = get_chat_completion_max_tokens("o1-mini", &messages).unwrap();
-println!("max_tokens: {}", max_tokens);
+let remaining_context = get_chat_completion_max_tokens("o1-mini", &messages).unwrap();
+println!("Remaining context: {}", remaining_context);
 ```
 
-## Counting max_tokens parameter for a chat completion request with [async-openai](https://crates.io/crates/async-openai)
+## Estimating remaining context for a chat completion request with [async-openai](https://crates.io/crates/async-openai)
 
-Need to enable the `async-openai` feature in your `Cargo.toml` file.
+Enable the `async-openai` feature in your `Cargo.toml` file.
 
 ```rust
+# #[cfg(feature = "async-openai")]
+# {
 use tiktoken_rs::async_openai::get_chat_completion_max_tokens;
 use async_openai::types::chat::{
     ChatCompletionRequestMessage, ChatCompletionRequestSystemMessage,
@@ -145,8 +155,9 @@ let messages = vec![
         name: None,
     }),
 ];
-let max_tokens = get_chat_completion_max_tokens("o1-mini", &messages).unwrap();
-println!("max_tokens: {}", max_tokens);
+let remaining_context = get_chat_completion_max_tokens("o1-mini", &messages).unwrap();
+println!("Remaining context: {}", remaining_context);
+# }
 ```
 
 `tiktoken` supports these encodings used by OpenAI models:
@@ -162,8 +173,13 @@ println!("max_tokens: {}", max_tokens);
 
 ### Context sizes
 
+`get_context_size` uses the GPT-6 family default for any name beginning with
+`gpt-6`, including variants and snapshots. GPT-6 tokenizer lookup and token-budget
+helpers are unsupported because no encoding mapping is available.
+
 | Model                                                               | Context window |
 | ------------------------------------------------------------------- | -------------- |
+| `gpt-6*`                                                            | 1,050,000      |
 | `gpt-5.4`, `gpt-5.4-pro`                                            | 1,050,000      |
 | `gpt-4.1`, `gpt-4.1-mini`, `gpt-4.1-nano`                           | 1,047,576      |
 | `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5.4-mini`, `gpt-5.4-nano` | 400,000        |
