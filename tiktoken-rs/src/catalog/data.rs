@@ -33,6 +33,10 @@ pub(super) const MODELS: &[Model] = &[
     // Same tokenizer as GPT-OSS. See docs/model-sources.md for the pinned files.
     exact("gpt-oss-safeguard-20b", O200kHarmony, Some(131_072)),
     exact("gpt-oss-safeguard-120b", O200kHarmony, Some(131_072)),
+    exact("openai/gpt-oss-20b", O200kHarmony, Some(131_072)),
+    exact("openai/gpt-oss-120b", O200kHarmony, Some(131_072)),
+    exact("openai/gpt-oss-safeguard-20b", O200kHarmony, Some(131_072)),
+    exact("openai/gpt-oss-safeguard-120b", O200kHarmony, Some(131_072)),
     exact("o3", O200kBase, None),
     exact("o4-mini", O200kBase, None),
     // chat
@@ -142,9 +146,48 @@ pub(super) const MODELS: &[Model] = &[
     exact("gpt2", Gpt2, Some(1024)),
     exact("gpt-2", Gpt2, Some(1024)), // Maintains consistency with gpt-4
     // Local extensions with the original GPT-2 vocabulary and merge rules.
+    exact("openai-community/gpt2", Gpt2, Some(1024)),
+    exact("openai-community/gpt2-medium", Gpt2, Some(1024)),
+    exact("openai-community/gpt2-large", Gpt2, Some(1024)),
+    exact("openai-community/gpt2-xl", Gpt2, Some(1024)),
+    exact("distilbert/distilgpt2", Gpt2, Some(1024)),
+    exact("microsoft/DialoGPT-small", Gpt2, Some(1024)),
+    exact("microsoft/DialoGPT-medium", Gpt2, Some(1024)),
+    exact("microsoft/DialoGPT-large", Gpt2, Some(1024)),
+    exact("sshleifer/tiny-gpt2", Gpt2, Some(1024)),
     exact("EleutherAI/gpt-neo-125m", Gpt2, Some(2048)),
     exact("EleutherAI/gpt-neo-1.3B", Gpt2, Some(2048)),
     exact("EleutherAI/gpt-neo-2.7B", Gpt2, Some(2048)),
+    exact("cerebras-archive/Cerebras-GPT-111M", Gpt2, Some(2048)),
+    exact("cerebras-archive/Cerebras-GPT-256M", Gpt2, Some(2048)),
+    exact("cerebras-archive/Cerebras-GPT-590M", Gpt2, Some(2048)),
+    exact("cerebras-archive/Cerebras-GPT-1.3B", Gpt2, Some(2048)),
+    exact("cerebras-archive/Cerebras-GPT-2.7B", Gpt2, Some(2048)),
+    exact("cerebras-archive/Cerebras-GPT-6.7B", Gpt2, Some(2048)),
+    exact("cerebras-archive/Cerebras-GPT-13B", Gpt2, Some(2048)),
+    exact("roneneldan/TinyStories-1Layer-21M", Gpt2, Some(2048)),
+    exact("roneneldan/TinyStories-1M", Gpt2, Some(2048)),
+    exact("roneneldan/TinyStories-28M", Gpt2, Some(2048)),
+    exact("roneneldan/TinyStories-2Layers-33M", Gpt2, Some(2048)),
+    exact("roneneldan/TinyStories-33M", Gpt2, Some(2048)),
+    exact("roneneldan/TinyStories-3M", Gpt2, Some(2048)),
+    exact("roneneldan/TinyStories-8M", Gpt2, Some(2048)),
+    exact("roneneldan/TinyStories-Instruct-1M", Gpt2, Some(2048)),
+    exact("roneneldan/TinyStories-Instruct-28M", Gpt2, Some(2048)),
+    exact(
+        "roneneldan/TinyStories-Instruct-2Layers-33M",
+        Gpt2,
+        Some(2048),
+    ),
+    exact("roneneldan/TinyStories-Instruct-33M", Gpt2, Some(2048)),
+    exact("roneneldan/TinyStories-Instruct-3M", Gpt2, Some(2048)),
+    exact("roneneldan/TinyStories-Instruct-8M", Gpt2, Some(2048)),
+    // The publisher spells this one checkpoint "Instuct".
+    exact(
+        "roneneldan/TinyStories-Instuct-1Layer-21M",
+        Gpt2,
+        Some(2048),
+    ),
 ];
 
 // Upstream tokenizer prefixes. Do not infer a tokenizer from context size.

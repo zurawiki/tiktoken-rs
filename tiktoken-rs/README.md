@@ -176,6 +176,11 @@ The following models share the encodings bundled with `tiktoken-rs`.
 | `p50k_edit`             | Edit models like `text-davinci-edit-001`, `code-davinci-edit-001`                        |
 | `r50k_base` (or `gpt2`) | GPT-3 models like `davinci`, EleutherAI GPT-Neo                                          |
 
+Use the exact, case-sensitive checkpoint ID from [`tokenizer::model_names`],
+such as `openai/gpt-oss-20b`, `microsoft/DialoGPT-medium` or
+`roneneldan/TinyStories-33M`. Token counts cover the supplied text. Apply
+any model-specific chat template before counting formatted conversations.
+
 ### Context sizes
 
 Registered releases and supported dated snapshots take priority. For an
@@ -218,8 +223,9 @@ text only. For embeddings and text-to-speech, the limit is the text input cap.
 | `gpt-4o-mini-realtime-preview`, `gpt-4o-transcribe`                                      | 16,000         |
 | `gpt-4`, `text-embedding-3-small`, `text-embedding-3-large`                              | 8,192          |
 | `gpt-3.5-turbo-0301`, `gpt-3.5-turbo-0613`                                               | 4,096          |
-| `EleutherAI/gpt-neo-125m`, `EleutherAI/gpt-neo-1.3B`, `EleutherAI/gpt-neo-2.7B`          | 2,048          |
+| EleutherAI GPT-Neo, Cerebras-GPT, TinyStories and TinyStories-Instruct                   | 2,048          |
 | `gpt-4o-mini-tts`                                                                        | 2,000          |
+| GPT-2, DistilGPT2, DialoGPT and `sshleifer/tiny-gpt2`                                    | 1,024          |
 
 See the [examples](https://github.com/zurawiki/tiktoken-rs/tree/main/tiktoken-rs/examples) in the repo for use cases. For more context on the different tokenizers, see the [OpenAI Cookbook](https://github.com/openai/openai-cookbook/blob/66b988407d8d13cad5060a881dc8c892141f2d5c/examples/How_to_count_tokens_with_tiktoken.ipynb)
 

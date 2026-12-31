@@ -252,29 +252,63 @@ fn registered_entries_and_unrelated_names_are_never_extrapolated() {
 fn open_weight_models_are_listed_with_their_own_context_windows() {
     use tiktoken_rs::tokenizer::{Tokenizer, get_tokenizer, model_names};
 
-    for id in ["gpt-oss-safeguard-20b", "gpt-oss-safeguard-120b"] {
-        assert!(model_names().any(|name| name == id));
-        assert_eq!(get_tokenizer(id), Some(Tokenizer::O200kHarmony));
-        assert_eq!(get_context_size(id), Some(131_072));
+    // Fixtures from the publisher tokenizers using Hugging Face tokenizers 0.21.4.
+    for name in [
+        "gpt-oss-20b",
+        "gpt-oss-120b",
+        "gpt-oss-safeguard-20b",
+        "gpt-oss-safeguard-120b",
+    ] {
+        for id in [name, &format!("openai/{name}")] {
+            assert!(model_names().any(|n| n == id), "{id}");
+            assert_eq!(get_tokenizer(id), Some(Tokenizer::O200kHarmony), "{id}");
+            assert_eq!(get_context_size(id), Some(131_072), "{id}");
+            assert_eq!(
+                tiktoken_rs::bpe_for_model(id)
+                    .unwrap()
+                    .encode_with_special_tokens("<|start|>hello<|end|>"),
+                [200006, 24912, 200007],
+                "{id}"
+            );
+        }
     }
 
-    for id in [
-        "EleutherAI/gpt-neo-125m",
-        "EleutherAI/gpt-neo-1.3B",
-        "EleutherAI/gpt-neo-2.7B",
+    for (prefix, count, window) in [
+        ("openai-community/gpt2", 4, 1024),
+        ("distilbert/distilgpt2", 1, 1024),
+        ("microsoft/DialoGPT-", 3, 1024),
+        ("sshleifer/tiny-gpt2", 1, 1024),
+        ("EleutherAI/gpt-neo-", 3, 2048),
+        ("cerebras-archive/Cerebras-GPT-", 7, 2048),
+        ("roneneldan/TinyStories-", 14, 2048),
     ] {
-        assert!(model_names().any(|name| name == id));
-        assert_eq!(get_tokenizer(id), Some(Tokenizer::Gpt2));
-        assert_eq!(get_context_size(id), Some(2048));
-        // Hugging Face tokenizers 0.21.4 with each publisher vocabulary and merge file.
-        let bpe = tiktoken_rs::bpe_for_model(id).unwrap();
-        assert_eq!(
-            bpe.encode_with_special_tokens("Hello, 世界!\n<|endoftext|>"),
-            [15496, 11, 220, 10310, 244, 45911, 234, 0, 198, 50256]
-        );
+        let ids = model_names().filter(|name| name.starts_with(prefix));
+        let mut seen = 0;
+        for id in ids {
+            seen += 1;
+            assert_eq!(get_tokenizer(id), Some(Tokenizer::Gpt2), "{id}");
+            assert_eq!(get_context_size(id), Some(window), "{id}");
+            let bpe = tiktoken_rs::bpe_for_model(id).unwrap();
+            assert_eq!(
+                bpe.encode_with_special_tokens("Hello, 世界!\n<|endoftext|>"),
+                [15496, 11, 220, 10310, 244, 45911, 234, 0, 198, 50256],
+                "{id}"
+            );
+        }
+        assert_eq!(seen, count, "{prefix}");
     }
-    for id in ["EleutherAI/gpt-neox-20b", "EleutherAI/gpt-neo-125m-extra"] {
-        assert_eq!(get_tokenizer(id), None);
-        assert_eq!(get_context_size(id), None);
+    assert_eq!(
+        get_context_size("roneneldan/TinyStories-Instuct-1Layer-21M"),
+        Some(2048)
+    );
+    for id in [
+        "EleutherAI/gpt-neox-20b",
+        "EleutherAI/gpt-neo-125m-extra",
+        "openai/gpt-oss-unknown",
+        "microsoft/DialoGPT-XL",
+        "roneneldan/TinyStories-99M",
+    ] {
+        assert_eq!(get_tokenizer(id), None, "{id}");
+        assert_eq!(get_context_size(id), None, "{id}");
     }
 }

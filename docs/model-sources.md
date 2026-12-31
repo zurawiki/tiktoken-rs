@@ -51,3 +51,21 @@ encoding lookup does not certify a context limit.
   `assets/encoder.json` and `assets/vocab.bpe` in the crate. These exact IDs
   are local additions. Check added tokens and whitespace handling before
   extending the mapping to other models.
+
+The four GPT-OSS checkpoints also accept the full `openai/` IDs.
+[`openai/gpt-oss-120b`](https://huggingface.co/openai/gpt-oss-120b/tree/b5c939de8f754692c1647ca79fbf85e8c1e70f8a) shares the tokenizer digest and 131,072-position limit.
+
+The following families use the GPT-2 vocabulary, ordered merges and
+`<|endoftext|>` ID 50256. Check the model config for position limits.
+The links pin representative publisher files for each family.
+
+- 1,024 positions — [`openai-community/gpt2`](https://huggingface.co/openai-community/gpt2/tree/607a30d783dfa663caf39e06633721c8d4cfcd7e),
+  [`distilbert/distilgpt2`](https://huggingface.co/distilbert/distilgpt2/tree/2290a62682d06624634c1f46a6ad5be0f47f38aa),
+  [`microsoft/DialoGPT-medium`](https://huggingface.co/microsoft/DialoGPT-medium/tree/7b40bb0f92c45fefa957d088000d8648e5c7fa33) and
+  [`sshleifer/tiny-gpt2`](https://huggingface.co/sshleifer/tiny-gpt2/tree/5f91d94bd9cd7190a9f3216ff93cd1dd95f2c7be). DialoGPT’s chat template appends an end-of-text
+  token to each message. The library does not apply that template.
+- 2,048 positions — [`cerebras-archive/Cerebras-GPT-13B`](https://huggingface.co/cerebras-archive/Cerebras-GPT-13B/tree/a275d306d1931dfc06486d54e3f48746b08dfcdd)
+  and [`roneneldan/TinyStories-33M`](https://huggingface.co/roneneldan/TinyStories-33M/tree/2ad0a164221b7c4d21cac7c46aec74f6f98dbfc8).
+  All 14 TinyStories checkpoints share GPT-Neo 125M’s `tokenizer.json`.
+  The one-layer instruction checkpoint uses the publisher spelling
+  [`roneneldan/TinyStories-Instuct-1Layer-21M`](https://huggingface.co/roneneldan/TinyStories-Instuct-1Layer-21M/tree/1132ffe264bcb45bd0cb86c370f41e7442fdcef1).
