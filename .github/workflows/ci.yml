@@ -59,6 +59,16 @@ jobs:
             - run: cargo test
             - run: cargo build
             - run: cargo test --all-features
+            - name: Verify crate packaging without warnings
+              if: runner.os == 'Linux' && !matrix.toolchain
+              shell: bash
+              run: |
+                  log="$RUNNER_TEMP/cargo-package.log"
+                  cargo package --color never -p tiktoken-rs 2>&1 | tee "$log"
+                  if grep -q '^warning:' "$log"; then
+                      echo "::error::Cargo reported packaging warnings"
+                      exit 1
+                  fi
             - name: Check CLI permutations across all registered models
               if: runner.os == 'Linux' && !matrix.toolchain
               run: cargo test --release --features cli --bin tiktoken -- matrix::all_models --ignored --nocapture

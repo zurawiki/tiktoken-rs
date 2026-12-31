@@ -3,3 +3,6 @@ resolver = "1"
 members = [
     "tiktoken-rs",
 ]
+
+[profile.release]
+debug = 1
