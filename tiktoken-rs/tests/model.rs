@@ -137,3 +137,51 @@ fn legacy_model_variants_take_precedence_over_family_defaults() {
         assert_eq!(get_context_size(model), Some(expected), "{model}");
     }
 }
+
+#[test]
+fn gpt5_release_windows_do_not_change_sibling_models() {
+    for name in [
+        "gpt-5.5",
+        "gpt-5.5-2026-04-23",
+        "gpt-5.5-pro-2026-04-23",
+        "gpt-5.6-sol",
+        "gpt-5.6-luna",
+        "gpt-5.6-terra",
+        "ft:gpt-5.6-sol:org:id",
+    ] {
+        assert_eq!(get_context_size(name), Some(1_050_000), "{name}");
+    }
+    for name in ["gpt-5.4-mini-2026-03-17", "gpt-5.4-nano", "gpt-5.5-unknown"] {
+        assert_eq!(get_context_size(name), Some(400_000), "{name}");
+    }
+}
+
+#[test]
+fn reference_windows_override_broad_family_defaults() {
+    for (model, expected) in [
+        ("gpt-5-chat-latest", 128_000),
+        ("gpt-5.1-chat-latest", 128_000),
+        ("ft:gpt-5.2-chat-latest:org:id", 128_000),
+        ("gpt-5.3-chat-latest", 128_000),
+        ("gpt-5.2-2025-12-11", 400_000),
+        ("gpt-5.6-cyber", 400_000),
+        ("gpt-6.2-cyber", 1_050_000),
+        ("gpt-4o-realtime-preview-2024-12-17", 32_000),
+        ("gpt-4o-mini-realtime-preview", 16_000),
+        ("gpt-4o-transcribe-diarize", 16_000),
+        ("gpt-4o-mini-tts", 2_000),
+        ("gpt-4o-mini-search-preview-2025-03-11", 128_000),
+        ("gpt-4-vision-preview", 128_000),
+        ("gpt-3.5-turbo-0301", 4096),
+        ("gpt-3.5-turbo-0613", 4096),
+        ("gpt-3.5-turbo-16k-0613", 16_385),
+        ("text-embedding-3-large", 8192),
+        ("text-embedding-3-small", 8192),
+    ] {
+        assert_eq!(get_context_size(model), Some(expected), "{model}");
+        assert!(
+            tiktoken_rs::tokenizer::get_tokenizer(model).is_some(),
+            "{model}"
+        );
+    }
+}

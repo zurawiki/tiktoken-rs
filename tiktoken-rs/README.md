@@ -14,7 +14,7 @@ This library provides a set of ready-made tokenizer libraries for working with G
 
 This library is built on top of the `tiktoken` library and includes some additional features and enhancements for ease of use with Rust code.
 
-Supported OpenAI models include GPT-6 Luna, GPT-5.4, GPT-5, GPT-4.1, GPT-4o, o1, o3, o4-mini, and gpt-oss models.
+Supported OpenAI models include GPT-6.3 Astra, GPT-6 Luna, GPT-5.6 Sol, GPT-5.4, GPT-5, GPT-4.1, GPT-4o, o1, o3, o4-mini, and gpt-oss models.
 
 > **Scope:** This crate is focused on OpenAI tokenizers (tiktoken). For non-OpenAI models
 > (Llama, Gemini, Mistral, etc.), use the [HuggingFace `tokenizers`](https://crates.io/crates/tokenizers) crate.
@@ -218,9 +218,16 @@ println!("Remaining context: {}", remaining_context);
 groups GPT-6.x with GPT-5.x. This crate maps those families to `o200k_base`.
 GPT-6 support extends the mappings in upstream tiktoken 0.14.0.
 
+The table lists examples. Check the exact model ID with `get_context_size`.
+A family fallback is an estimate. A recognized name may refer to a retired
+model, a preview, or a model with restricted access. Token counts apply to
+text only. For embeddings and text-to-speech, the limit is the text input cap.
+
 | Model                                                               | Context window |
 | ------------------------------------------------------------------- | -------------- |
 | `gpt-6*`                                                            | 1,050,000      |
+| `gpt-5.6-sol`, `gpt-5.6-luna`, `gpt-5.6-terra`                         | 1,050,000      |
+| `gpt-5.5`, `gpt-5.5-pro`                                            | 1,050,000      |
 | `gpt-5.4`, `gpt-5.4-pro`                                            | 1,050,000      |
 | `gpt-4.1`, `gpt-4.1-mini`, `gpt-4.1-nano`                           | 1,047,576      |
 | `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5.4-mini`, `gpt-5.4-nano` | 400,000        |
@@ -229,8 +236,13 @@ GPT-6 support extends the mappings in upstream tiktoken 0.14.0.
 | `gpt-oss`                                                           | 131,072        |
 | `gpt-4o`, `gpt-4o-mini`                                             | 128,000        |
 | `o1-mini`, `gpt-5.3-codex-spark`                                    | 128,000        |
+| `gpt-5-chat-latest`, `gpt-5.1-chat-latest`, `gpt-5.2-chat-latest`, `gpt-5.3-chat-latest` | 128,000 |
+| `gpt-4o-realtime-preview`                                            | 32,000         |
 | `gpt-3.5-turbo`                                                     | 16,385         |
-| `gpt-4`                                                             | 8,192          |
+| `gpt-4o-mini-realtime-preview`, `gpt-4o-transcribe`                    | 16,000         |
+| `gpt-4`, `text-embedding-3-small`, `text-embedding-3-large`            | 8,192          |
+| `gpt-3.5-turbo-0301`, `gpt-3.5-turbo-0613`                          | 4,096          |
+| `gpt-4o-mini-tts`                                                    | 2,000          |
 
 See the [examples](https://github.com/zurawiki/tiktoken-rs/tree/main/tiktoken-rs/examples) in the repo for use cases. For more context on the different tokenizers, see the [OpenAI Cookbook](https://github.com/openai/openai-cookbook/blob/66b988407d8d13cad5060a881dc8c892141f2d5c/examples/How_to_count_tokens_with_tiktoken.ipynb)
 
