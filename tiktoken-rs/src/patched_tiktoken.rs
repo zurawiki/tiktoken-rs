@@ -238,24 +238,6 @@ impl CoreBPE {
         }
     }
 
-    /// Decode tokens produced by this tokenizer into individual byte chunks.
-    ///
-    /// # Panics
-    ///
-    /// Panics on unknown token IDs. For externally supplied IDs, use
-    /// [`Self::try_decode_native_and_split`].
-    #[deprecated(
-        since = "0.12.2",
-        note = "use try_decode_native_and_split and handle each Result before removal in 0.13.0"
-    )]
-    pub fn _decode_native_and_split(
-        &self,
-        tokens: Vec<Rank>,
-    ) -> impl Iterator<Item = Vec<u8>> + '_ {
-        self.try_decode_native_and_split(tokens)
-            .map(|piece| piece.expect("unknown token ID"))
-    }
-
     /// Decode each token into its bytes, preserving token boundaries.
     ///
     /// Unknown token IDs yield [`DecodeKeyError`] instead of panicking or being
