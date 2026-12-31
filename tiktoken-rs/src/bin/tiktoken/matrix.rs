@@ -6,6 +6,7 @@ use super::{
     normalize_args,
 };
 use clap::Parser;
+use itertools::Itertools;
 use std::ffi::OsString;
 
 fn forms(short: &str, long: &str, value: &str) -> [Vec<OsString>; 5] {
@@ -29,6 +30,7 @@ fn permutations(selector: (&str, &str, &str), input: &str, format: &str) -> Vec<
     let mut cases = Vec::new();
     let mut sources = forms("-t", "--text", input).to_vec();
     sources.push(vec!["-".into()]);
+    sources.push(vec![]);
     let mut outputs = forms("-o", "--output", format).to_vec();
     if format == "plain" {
         outputs.push(vec![]);
@@ -36,25 +38,20 @@ fn permutations(selector: (&str, &str, &str), input: &str, format: &str) -> Vec<
     for selector in forms(selector.0, selector.1, selector.2) {
         let selector = selector.as_slice();
         for output in &outputs {
-            let output = output.as_slice();
-            let mut flags = vec![[selector, output].concat()];
-            if !output.is_empty() {
-                flags.push([output, selector].concat());
-            }
-            for args in flags {
-                // Omitted input, explicit end of options, and stdin after --.
-                cases.push(args.clone());
-                cases.push([args.clone(), vec!["--".into()]].concat());
-                cases.push([args, vec!["--".into(), "-".into()]].concat());
-            }
             for source in &sources {
-                cases.push([selector, output, source].concat());
-                cases.push([source, selector, output].concat());
-                if !output.is_empty() {
-                    cases.push([output, selector, source].concat());
-                    cases.push([output, source, selector].concat());
-                    cases.push([selector, source, output].concat());
-                    cases.push([source, output, selector].concat());
+                let blocks = [selector, output.as_slice(), source.as_slice()]
+                    .into_iter()
+                    .filter(|block| !block.is_empty())
+                    .collect_vec();
+                let n = blocks.len();
+                for order in blocks.into_iter().permutations(n) {
+                    let flags = order.concat();
+                    if source.is_empty() {
+                        // Stdin after -- must stay at the end.
+                        cases.push([flags.clone(), vec!["--".into()]].concat());
+                        cases.push([flags.clone(), vec!["--".into(), "-".into()]].concat());
+                    }
+                    cases.push(flags);
                 }
             }
         }

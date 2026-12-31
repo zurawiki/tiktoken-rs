@@ -10,6 +10,7 @@ use clap::{
     Parser, Subcommand, ValueEnum,
     builder::styling::{AnsiColor, Style},
 };
+use itertools::Itertools;
 use serde::Serialize;
 
 use crate::engine::{Codec, Engine};
@@ -113,43 +114,40 @@ struct Model {
 
 // Format the entire diagnostic before writing so pipeline stages sharing
 // stderr cannot interleave the individual style and message fragments.
-fn diagnostic(render: impl FnOnce(&dyn Fn(AnsiColor) -> Style) -> String) {
+fn diagnostic(line: String) {
     use std::io::Write;
-    let mut stderr = anstream::stderr();
-    let color = stderr.current_choice() != anstream::ColorChoice::Never;
-    let line = render(&|c| {
-        if color {
-            c.on_default().bold()
-        } else {
-            Style::new()
-        }
-    });
-    let _ = stderr.write_all(line.as_bytes());
+    let _ = anstream::stderr().write_all(line.as_bytes());
+}
+
+fn style(color: AnsiColor) -> Style {
+    match anstream::stderr().current_choice() {
+        anstream::ColorChoice::Never => Style::new(),
+        _ => color.on_default().bold(),
+    }
 }
 
 fn warn(command: &str, message: std::fmt::Arguments<'_>) {
-    diagnostic(|style| {
-        let yellow = style(AnsiColor::Yellow);
-        format!("tiktoken {command}: {yellow}warning:{yellow:#} {message}\n")
-    });
+    let yellow = style(AnsiColor::Yellow);
+    diagnostic(format!(
+        "tiktoken {command}: {yellow}warning:{yellow:#} {message}\n"
+    ));
 }
 
 pub fn error(err: &anyhow::Error) {
-    diagnostic(|style| {
-        let red = style(AnsiColor::Red);
-        let cyan = style(AnsiColor::Cyan);
-        if err.is::<std::num::ParseIntError>() {
-            format!(
-                "{red}error:{red:#} {err}\n  {cyan}help:{cyan:#} pass unsigned token IDs to `tiktoken decode`, or use `tiktoken encode` for text\n"
-            )
-        } else if err.is::<serde_json::Error>() {
-            format!(
-                "{red}error:{red:#} {err:#}\n  {cyan}help:{cyan:#} use a JSON array like [15, 16] or whitespace-separated IDs like 15 16\n"
-            )
-        } else {
-            format!("{red}error:{red:#} {err:#}\n")
-        }
-    });
+    let red = style(AnsiColor::Red);
+    let cyan = style(AnsiColor::Cyan);
+    let line = if err.is::<std::num::ParseIntError>() {
+        format!(
+            "{red}error:{red:#} {err}\n  {cyan}help:{cyan:#} pass unsigned token IDs to `tiktoken decode`, or use `tiktoken encode` for text\n"
+        )
+    } else if err.is::<serde_json::Error>() {
+        format!(
+            "{red}error:{red:#} {err:#}\n  {cyan}help:{cyan:#} use a JSON array like [15, 16] or whitespace-separated IDs like 15 16\n"
+        )
+    } else {
+        format!("{red}error:{red:#} {err:#}\n")
+    };
+    diagnostic(line);
 }
 
 fn parse_ids(input: &str) -> Result<Vec<u32>> {
@@ -233,16 +231,7 @@ impl Args {
                 let ids = codec.encode(&input);
                 match args.output {
                     OutputFormat::Json => Ok(serde_json::to_string(&ids)?),
-                    OutputFormat::Plain => {
-                        let mut line = String::new();
-                        for id in ids {
-                            if !line.is_empty() {
-                                line.push(' ');
-                            }
-                            write!(line, "{id}")?;
-                        }
-                        Ok(line)
-                    }
+                    OutputFormat::Plain => Ok(ids.iter().join(" ")),
                 }
             }
             Self::Decode(args) => {
@@ -277,15 +266,14 @@ impl Args {
                 })?)
             }
             Self::Get(Resource::Encodings { output }) => {
-                let names: Vec<_> = engine.encodings().collect();
+                let names = engine.encodings().collect_vec();
                 match output {
                     EncodingOutput::Name => Ok(names.join("\n")),
                     EncodingOutput::Json => Ok(serde_json::to_string(&names)?),
                 }
             }
             Self::Get(Resource::Models { output }) => {
-                let mut names: Vec<_> = engine.models().collect();
-                names.sort_unstable();
+                let mut names = engine.models().sorted_unstable();
                 match output {
                     ModelOutput::Name => Ok(names.join("\n")),
                     ModelOutput::Wide => {
@@ -300,7 +288,6 @@ impl Args {
                     }
                     ModelOutput::Json => {
                         let rows: Vec<_> = names
-                            .into_iter()
                             .map(|name| {
                                 Ok(Model {
                                     name,
@@ -317,18 +304,14 @@ impl Args {
     }
 }
 
-fn read_input(text: Option<&str>, file: Option<&Path>, mut stdin: impl Read) -> Result<String> {
+fn read_input(text: Option<&str>, file: Option<&Path>, stdin: impl Read) -> Result<String> {
     if let Some(text) = text {
         return Ok(text.to_owned());
     }
     if let Some(path) = file.filter(|p| *p != Path::new("-")) {
         return fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()));
     }
-    let mut buf = String::new();
-    stdin
-        .read_to_string(&mut buf)
-        .context("cannot read stdin")?;
-    Ok(buf)
+    std::io::read_to_string(stdin).context("cannot read stdin")
 }
 
 #[cfg(test)]

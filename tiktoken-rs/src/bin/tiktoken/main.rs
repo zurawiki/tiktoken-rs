@@ -6,6 +6,7 @@ mod matrix;
 use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 
+use anyhow::Context;
 use clap::Parser;
 
 fn normalize_args(mut argv: Vec<std::ffi::OsString>, interactive: bool) -> Vec<std::ffi::OsString> {
@@ -23,24 +24,22 @@ fn normalize_args(mut argv: Vec<std::ffi::OsString>, interactive: bool) -> Vec<s
     argv
 }
 
-fn main() -> ExitCode {
+fn run() -> anyhow::Result<()> {
     let argv = normalize_args(std::env::args_os().collect(), io::stdin().is_terminal());
-    let args = cli::Args::parse_from(argv);
-    let result = args.run(&engine::Tiktoken, io::stdin().lock());
-    match result {
-        Ok(output) => {
-            let mut stdout = io::stdout().lock();
-            if let Err(err) = stdout
-                .write_all(output.as_bytes())
-                .and_then(|()| stdout.flush())
-            {
-                if err.kind() != io::ErrorKind::BrokenPipe {
-                    cli::error(&anyhow::Error::new(err).context("cannot write stdout"));
-                    return ExitCode::FAILURE;
-                }
-            }
-            ExitCode::SUCCESS
-        }
+    let output = cli::Args::parse_from(argv).run(&engine::Tiktoken, io::stdin().lock())?;
+    let mut stdout = io::stdout().lock();
+    match stdout
+        .write_all(output.as_bytes())
+        .and_then(|()| stdout.flush())
+    {
+        Err(err) if err.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        result => result.context("cannot write stdout"),
+    }
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             cli::error(&err);
             ExitCode::FAILURE

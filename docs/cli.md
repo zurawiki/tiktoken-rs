@@ -148,7 +148,7 @@ names and aliases lexicographically. Estimated names and prefix-only matches are
 | --- | --- |
 | name | One name per line, no header |
 | wide | Tab-separated MODEL and CONTEXT columns with header, - for unknown |
-| json | Array of objects with name (string) and context_size (integer or null) |
+| json | Array of objects with name (string), encoding (string) and context_size (integer or null) |
 
 | Exit | Meaning |
 | --- | --- |
