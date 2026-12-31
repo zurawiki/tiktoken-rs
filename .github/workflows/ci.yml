@@ -8,6 +8,11 @@ on:
     schedule:
         - cron: "37 6 * * 1-5"
 
+# Only supersede older PR runs. Never cancel a release in progress.
+concurrency:
+    group: ci-caller-${{ github.event.pull_request.number || github.run_id }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
     contents: read
 
@@ -33,6 +38,7 @@ jobs:
                     - target: x86_64-unknown-linux-gnu
                       os: ubuntu-latest
                       toolchain: 1.85.0
+        timeout-minutes: 30
         runs-on: ${{ matrix.os }}
         env:
             CARGO_BUILD_TARGET: ${{ matrix.target }}
@@ -55,6 +61,7 @@ jobs:
             - run: cargo test --all-features
 
     lint:
+        timeout-minutes: 30
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -74,6 +81,7 @@ jobs:
     should-publish:
         name: Check crates.io for the current version
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'zurawiki/tiktoken-rs'
+        timeout-minutes: 30
         runs-on: ubuntu-latest
         outputs:
             publish_tag: ${{ steps.check.outputs.publish_tag }}
@@ -106,6 +114,7 @@ jobs:
         name: Publish to crates.io
         needs: [test, lint, should-publish]
         if: needs.should-publish.outputs.publish_tag != ''
+        timeout-minutes: 30
         runs-on: ubuntu-latest
         environment: crates-io
         concurrency: crates-io-${{ needs.should-publish.outputs.publish_tag }}
