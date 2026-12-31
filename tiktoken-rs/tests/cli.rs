@@ -69,11 +69,21 @@ fn file_input_and_json_use_selected_model() {
 
 #[test]
 fn unavailable_context_is_null() {
-    let output = success(&["count", "-m", "gpt2", "-o", "json", "--text=hello"], b"");
+    let output = success(
+        &[
+            "count",
+            "-m",
+            "code-search-ada-code-001",
+            "-o",
+            "json",
+            "--text=hello",
+        ],
+        b"",
+    );
     assert_eq!(
         serde_json::from_str::<Value>(&output).unwrap(),
         serde_json::json!({
-            "model": "gpt2", "token_count": 1, "context_size": null,
+            "model": "code-search-ada-code-001", "token_count": 1, "context_size": null,
             "remaining_tokens": null, "usage_percentage": null
         })
     );

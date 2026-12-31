@@ -57,7 +57,7 @@ r50k_base instance. The full set of exact model names comes from `get models`.
    stdin. Never guess an encoding from a context window or silently fall back.
 4. Use the cached tokenizer to count ordinary text. For JSON, independently look
    up [context capacity](../tiktoken-rs/src/model.rs). A known tokenizer with an
-   unknown window still produces a valid count. For example, `gpt2` has no
+   unknown window still produces a valid count. For example, `code-search-ada-code-001` has no
    window here. The reverse case, such as `gpt-4.5` in this revision, fails at step 3.
 
 ## Input contract
