@@ -57,16 +57,21 @@ jobs:
             - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
             - run: cargo test
-            - run: cargo build
             - run: cargo test --all-features
-            - name: Verify crate packaging without warnings
+            - name: Verify the published crate
               if: runner.os == 'Linux' && !matrix.toolchain
               shell: bash
               run: |
+                  cargo package -p tiktoken-rs --list > "$RUNNER_TEMP/package-files"
+                  if grep -E '^(tests|benches)/' "$RUNNER_TEMP/package-files"; then
+                      echo "::error::Integration tests and benchmarks belong in the repository only"
+                      exit 1
+                  fi
+                  # Cargo reports intentionally excluded targets during packaging.
                   log="$RUNNER_TEMP/cargo-package.log"
                   cargo package --color never -p tiktoken-rs 2>&1 | tee "$log"
-                  if grep -q '^warning:' "$log"; then
-                      echo "::error::Cargo reported packaging warnings"
+                  if grep '^warning:' "$log" | grep -Ev '^warning: ignoring (test|benchmark) .* is not included in the published package$'; then
+                      echo "::error::Unexpected Cargo packaging warning"
                       exit 1
                   fi
             - name: Check CLI permutations across all registered models

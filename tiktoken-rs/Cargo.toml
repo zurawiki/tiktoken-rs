@@ -2,7 +2,7 @@
 name = "tiktoken-rs"
 version = "0.12.2"
 description = "Library for encoding and decoding with the tiktoken library in Rust"
-include = ["assets/", "src/", "examples/", "tests/", "benches/", "README.md"]
+include = ["assets/", "src/", "examples/", "README.md"]
 edition = "2024"
 authors = ["Roger Zurawicki <roger@zura.wiki>"]
 rust-version = "1.85.0"

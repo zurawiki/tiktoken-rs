@@ -6,12 +6,7 @@ use tiktoken_rs::tokenizer::{Tokenizer::*, get_tokenizer, model_names};
 
 #[test]
 fn upstream_model_mappings_are_preserved() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    // The published crate contains the tests, but not the repository submodule.
-    if !root.join(".gitmodules").exists() {
-        return;
-    }
-    let path = root.join("vendor/tiktoken/tiktoken/model.py");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../vendor/tiktoken/tiktoken/model.py");
     if !path.exists() && std::env::var_os("GITHUB_ACTIONS").is_none() {
         eprintln!("Skipping upstream comparison. Run git submodule update --init first.");
         return;
