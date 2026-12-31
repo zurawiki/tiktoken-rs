@@ -135,9 +135,9 @@ pub(super) const MODELS: &[Model] = &[
     exact("text-search-ada-doc-001", R50kBase, None),
     exact("code-search-babbage-code-001", R50kBase, None),
     exact("code-search-ada-code-001", R50kBase, None),
-    // open source
-    exact("gpt2", Gpt2, None),
-    exact("gpt-2", Gpt2, None), // Maintains consistency with gpt-4
+    // https://github.com/openai/gpt-2/blob/master/src/model.py (n_ctx)
+    exact("gpt2", Gpt2, Some(1024)),
+    exact("gpt-2", Gpt2, Some(1024)), // Maintains consistency with gpt-4
 ];
 
 // Upstream tokenizer prefixes. Do not infer a tokenizer from context size.

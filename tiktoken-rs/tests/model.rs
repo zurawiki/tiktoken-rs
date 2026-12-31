@@ -177,6 +177,8 @@ fn reference_windows_override_broad_family_defaults() {
         ("gpt-3.5-turbo-16k-0613", 16_385),
         ("text-embedding-3-large", 8192),
         ("text-embedding-3-small", 8192),
+        ("gpt2", 1024),
+        ("gpt-2", 1024),
     ] {
         assert_eq!(get_context_size(model), Some(expected), "{model}");
         assert!(
