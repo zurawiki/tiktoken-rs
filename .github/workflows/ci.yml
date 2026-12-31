@@ -76,7 +76,10 @@ jobs:
 
             - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-            - run: cargo +nightly fmt --all -- --check
+            - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+              with:
+                  install_args: hk shellcheck github:jdx/arbitre
+            - run: hk check --all
             - run: cargo +nightly clippy --all-features --all-targets -- -D warnings --allow deprecated
             - run: cargo +stable package --all-features
             - run: cargo +stable test --release --features cli --bin tiktoken -- --ignored
