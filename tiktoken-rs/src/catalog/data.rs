@@ -23,6 +23,16 @@ pub(super) const MODELS: &[Model] = &[
     exact("o4-mini", O200kBase, None),
     // chat
     release("gpt-4-turbo", Cl100kBase, 128_000),
+    // Context windows from https://developers.openai.com/api/docs/models/<model-id>
+    release("gpt-5.6-sol", O200kBase, 1_050_000),
+    release("gpt-5.6-luna", O200kBase, 1_050_000),
+    release("gpt-5.6-terra", O200kBase, 1_050_000),
+    release("gpt-5.5", O200kBase, 1_050_000),
+    release("gpt-5.5-pro", O200kBase, 1_050_000),
+    release("gpt-5.4", O200kBase, 1_050_000),
+    release("gpt-5.4-pro", O200kBase, 1_050_000),
+    release("gpt-5.4-mini", O200kBase, 400_000),
+    release("gpt-5.4-nano", O200kBase, 400_000),
     exact("gpt-5", O200kBase, None),
     exact("gpt-4.1", O200kBase, None),
     exact("gpt-4o", O200kBase, None),

@@ -137,3 +137,21 @@ fn legacy_model_variants_take_precedence_over_family_defaults() {
         assert_eq!(get_context_size(model), Some(expected), "{model}");
     }
 }
+
+#[test]
+fn gpt5_release_windows_do_not_change_sibling_models() {
+    for name in [
+        "gpt-5.5",
+        "gpt-5.5-2026-04-23",
+        "gpt-5.5-pro-2026-04-23",
+        "gpt-5.6-sol",
+        "gpt-5.6-luna",
+        "gpt-5.6-terra",
+        "ft:gpt-5.6-sol:org:id",
+    ] {
+        assert_eq!(get_context_size(name), Some(1_050_000), "{name}");
+    }
+    for name in ["gpt-5.4-mini-2026-03-17", "gpt-5.4-nano", "gpt-5.5-unknown"] {
+        assert_eq!(get_context_size(name), Some(400_000), "{name}");
+    }
+}
