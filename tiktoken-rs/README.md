@@ -77,6 +77,24 @@ let (tokens, last_piece_token_len) = bpe.encode("hello <|endoftext|>", &allowed)
 The generic `encode_as` and `count` helpers also return `Result`.
 The crate requires Rust 1.85 or newer.
 
+## Decoding externally supplied token IDs
+
+`CoreBPE::_decode_native_and_split` decodes token IDs into byte chunks in input
+order, preserving token boundaries. Each iterator item is a
+`Result<Vec<u8>, DecodeKeyError>`; an unknown ID yields a `DecodeKeyError`.
+Handle each result individually, or collect into `Result<Vec<_>, _>` to stop at
+the first error.
+
+```rust
+use tiktoken_rs::cl100k_base_singleton;
+
+let bpe = cl100k_base_singleton();
+let tokens = bpe.encode_ordinary("hello world");
+let pieces = bpe._decode_native_and_split(tokens)
+    .collect::<Result<Vec<_>, _>>()?;
+# Ok::<(), tiktoken_rs::DecodeKeyError>(())
+```
+
 ## Estimating remaining context for a chat completion request
 
 `get_chat_completion_max_tokens` estimates the context capacity available after
