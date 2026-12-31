@@ -167,14 +167,14 @@ println!("Remaining context: {}", remaining_context);
 
 `tiktoken` supports these encodings used by OpenAI models:
 
-| Encoding name           | OpenAI models                                                                  |
-| ----------------------- | ------------------------------------------------------------------------------ |
-| `o200k_harmony`         | `gpt-oss-20b`, `gpt-oss-120b`                                                  |
+| Encoding name           | OpenAI models                                                                            |
+| ----------------------- | ---------------------------------------------------------------------------------------- |
+| `o200k_harmony`         | `gpt-oss-20b`, `gpt-oss-120b`                                                            |
 | `o200k_base`            | GPT-6 and GPT-5 series, `o1`/`o3`/`o4` series, `gpt-4o`, `gpt-4.5`, `gpt-4.1`, `codex-*` |
-| `cl100k_base`           | `gpt-4`, `gpt-3.5-turbo`, `text-embedding-ada-002`, `text-embedding-3-*`       |
-| `p50k_base`             | Code models, `text-davinci-002`, `text-davinci-003`                            |
-| `p50k_edit`             | Edit models like `text-davinci-edit-001`, `code-davinci-edit-001`              |
-| `r50k_base` (or `gpt2`) | GPT-3 models like `davinci`                                                    |
+| `cl100k_base`           | `gpt-4`, `gpt-3.5-turbo`, `text-embedding-ada-002`, `text-embedding-3-*`                 |
+| `p50k_base`             | Code models, `text-davinci-002`, `text-davinci-003`                                      |
+| `p50k_edit`             | Edit models like `text-davinci-edit-001`, `code-davinci-edit-001`                        |
+| `r50k_base` (or `gpt2`) | GPT-3 models like `davinci`                                                              |
 
 ### Context sizes
 
@@ -199,26 +199,26 @@ A family fallback is an estimate. A recognized name may refer to a retired
 model, a preview, or a model with restricted access. Token counts apply to
 text only. For embeddings and text-to-speech, the limit is the text input cap.
 
-| Model                                                               | Context window |
-| ------------------------------------------------------------------- | -------------- |
-| `gpt-6*`                                                            | 1,050,000      |
-| `gpt-5.6-sol`, `gpt-5.6-luna`, `gpt-5.6-terra`                         | 1,050,000      |
-| `gpt-5.5`, `gpt-5.5-pro`                                            | 1,050,000      |
-| `gpt-5.4`, `gpt-5.4-pro`                                            | 1,050,000      |
-| `gpt-4.1`, `gpt-4.1-mini`, `gpt-4.1-nano`                           | 1,047,576      |
-| `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5.4-mini`, `gpt-5.4-nano` | 400,000        |
-| `o1`, `o3`, `o3-mini`, `o3-pro`, `o4-mini`                          | 200,000        |
-| `codex-mini`                                                        | 200,000        |
-| `gpt-oss`                                                           | 131,072        |
-| `gpt-4o`, `gpt-4o-mini`                                             | 128,000        |
-| `o1-mini`, `gpt-5.3-codex-spark`                                    | 128,000        |
-| `gpt-5-chat-latest`, `gpt-5.1-chat-latest`, `gpt-5.2-chat-latest`, `gpt-5.3-chat-latest` | 128,000 |
-| `gpt-4o-realtime-preview`                                            | 32,000         |
-| `gpt-3.5-turbo`                                                     | 16,385         |
-| `gpt-4o-mini-realtime-preview`, `gpt-4o-transcribe`                    | 16,000         |
-| `gpt-4`, `text-embedding-3-small`, `text-embedding-3-large`            | 8,192          |
-| `gpt-3.5-turbo-0301`, `gpt-3.5-turbo-0613`                          | 4,096          |
-| `gpt-4o-mini-tts`                                                    | 2,000          |
+| Model                                                                                    | Context window |
+| ---------------------------------------------------------------------------------------- | -------------- |
+| `gpt-6*`                                                                                 | 1,050,000      |
+| `gpt-5.6-sol`, `gpt-5.6-luna`, `gpt-5.6-terra`                                           | 1,050,000      |
+| `gpt-5.5`, `gpt-5.5-pro`                                                                 | 1,050,000      |
+| `gpt-5.4`, `gpt-5.4-pro`                                                                 | 1,050,000      |
+| `gpt-4.1`, `gpt-4.1-mini`, `gpt-4.1-nano`                                                | 1,047,576      |
+| `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5.4-mini`, `gpt-5.4-nano`                      | 400,000        |
+| `o1`, `o3`, `o3-mini`, `o3-pro`, `o4-mini`                                               | 200,000        |
+| `codex-mini`                                                                             | 200,000        |
+| `gpt-oss`                                                                                | 131,072        |
+| `gpt-4o`, `gpt-4o-mini`                                                                  | 128,000        |
+| `o1-mini`, `gpt-5.3-codex-spark`                                                         | 128,000        |
+| `gpt-5-chat-latest`, `gpt-5.1-chat-latest`, `gpt-5.2-chat-latest`, `gpt-5.3-chat-latest` | 128,000        |
+| `gpt-4o-realtime-preview`                                                                | 32,000         |
+| `gpt-3.5-turbo`                                                                          | 16,385         |
+| `gpt-4o-mini-realtime-preview`, `gpt-4o-transcribe`                                      | 16,000         |
+| `gpt-4`, `text-embedding-3-small`, `text-embedding-3-large`                              | 8,192          |
+| `gpt-3.5-turbo-0301`, `gpt-3.5-turbo-0613`                                               | 4,096          |
+| `gpt-4o-mini-tts`                                                                        | 2,000          |
 
 See the [examples](https://github.com/zurawiki/tiktoken-rs/tree/main/tiktoken-rs/examples) in the repo for use cases. For more context on the different tokenizers, see the [OpenAI Cookbook](https://github.com/openai/openai-cookbook/blob/66b988407d8d13cad5060a881dc8c892141f2d5c/examples/How_to_count_tokens_with_tiktoken.ipynb)
 
