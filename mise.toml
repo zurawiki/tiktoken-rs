@@ -1,7 +1,0 @@
-[tools]
-hk = "2.12.0"
-"github:jdx/arbitre" = "3.2.0"
-
-[tasks.check]
-description = "Check Rust formatting and GitHub Actions workflows"
-run = "hk check --all"
