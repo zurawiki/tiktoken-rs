@@ -77,6 +77,20 @@ let (tokens, last_piece_token_len) = bpe.encode("hello <|endoftext|>", &allowed)
 The generic `encode_as` and `count` helpers also return `Result`.
 The crate requires Rust 1.85 or newer.
 
+## Encoding incomplete text
+
+For streaming input, `CoreBPE::try_encode_unstable` returns stable token IDs and
+possible completions of the unfinished suffix. It replaces `_encode_unstable_native`,
+deprecated in 0.12.2. The tuple is unchanged. Handle the new `Result` with `?`.
+
+```rust
+use tiktoken_rs::cl100k_base_singleton;
+
+let bpe = cl100k_base_singleton();
+let (stable, completions) = bpe.try_encode_unstable("hello wor", &Default::default())?;
+# Ok::<(), tiktoken_rs::EncodeError>(())
+```
+
 ## Decoding externally supplied token IDs
 
 `CoreBPE::try_decode_native_and_split` decodes token IDs into byte chunks in input
