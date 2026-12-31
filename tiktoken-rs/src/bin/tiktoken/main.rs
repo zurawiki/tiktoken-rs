@@ -9,19 +9,12 @@ use std::process::ExitCode;
 use clap::Parser;
 
 fn normalize_args(mut argv: Vec<std::ffi::OsString>, interactive: bool) -> Vec<std::ffi::OsString> {
-    // Only infer count for input or options. Keep root help, version and
-    // unknown subcommands on the normal clap path.
+    // Keep root help and version at the top level. Let clap parse all
+    // count options, including aliases and attached values, in one place.
     let implicit_count = match argv.get(1) {
         None => !interactive,
         Some(first) => first.to_str().is_some_and(|arg| {
-            matches!(
-                arg.split('=').next(),
-                Some("--model" | "--encoding" | "--tokenizer" | "--output" | "--text")
-            ) || arg.starts_with("-m")
-                || arg.starts_with("-e")
-                || arg.starts_with("-o")
-                || arg.starts_with("-t")
-                || matches!(arg, "-" | "--")
+            arg.starts_with('-') && !matches!(arg, "-h" | "--help" | "-V" | "--version")
         }),
     };
     if implicit_count {
