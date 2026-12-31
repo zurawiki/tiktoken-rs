@@ -26,7 +26,7 @@ The optional `cli` feature builds the `tiktoken` executable. From the repository
 feature, use `cargo install tiktoken-rs --features cli`.
 
 ```sh
-printf 'hello world' | tiktoken count
+printf 'hello world' | tiktoken
 # 2
 tiktoken count --text 'hello world'
 tiktoken count -m gpt-4o -o json prompt.txt
@@ -36,6 +36,7 @@ tiktoken get models -o wide
 tiktoken get models -o json
 ```
 
+With piped or redirected stdin, bare `tiktoken` is shorthand for `tiktoken count`.
 `count` reads one UTF-8 file, standard input (no file or `-`), or literal text
 (`-t` / `--text`). It reads the entire input into memory, preserves whitespace,
 and counts special-token spellings as ordinary text. It defaults to `gpt-6.3-astra` (`o200k_base`).

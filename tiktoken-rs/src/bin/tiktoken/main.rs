@@ -1,13 +1,17 @@
 mod cli;
 mod engine;
 
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 
 use clap::Parser;
 
 fn main() -> ExitCode {
-    let args = cli::Args::parse();
+    let args = if std::env::args_os().len() == 1 && !io::stdin().is_terminal() {
+        cli::Args::parse_from(["tiktoken", "count"])
+    } else {
+        cli::Args::parse()
+    };
     let result = args.run(&engine::Tiktoken, io::stdin().lock());
     match result {
         Ok(output) => {

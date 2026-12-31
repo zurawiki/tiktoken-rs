@@ -70,6 +70,8 @@ fn stdin_and_literal_preserve_whitespace_unicode_and_special_spellings() {
         .len();
     let expected = format!("{expected}\n");
     assert_eq!(with_default(&["count"], text.as_bytes()), expected);
+    assert_eq!(with_default(&[], text.as_bytes()), expected);
+    assert_eq!(with_default(&[], b""), "0\n");
     assert_eq!(with_default(&["count", "-"], text.as_bytes()), expected);
     assert_eq!(with_default(&["count", "-t", text], b""), expected);
     assert_eq!(with_default(&["count"], b""), "0\n");
@@ -196,8 +198,7 @@ fn default_and_explicit_models_select_the_expected_tokenizers() {
 #[test]
 fn invalid_selectors_and_operands_are_usage_errors() {
     for args in [
-        &[][..],
-        &["get"],
+        &["get"][..],
         &["count", "-m", "gpt-4", "-m", "gpt2"],
         &["count", "-t", "hi", "-"],
         &["count", "a", "b"],

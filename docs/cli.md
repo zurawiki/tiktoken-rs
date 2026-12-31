@@ -30,7 +30,8 @@ environment variables and configuration files.
 Options belong to their command. Place output flags after the resource, as in `get models -o json`.
 Long options accept a separate value or `--option=value`. Repeated value flags,
 extra operands, unknown formats and missing subcommands are usage errors.
-A bare `tiktoken` displays usage on stderr and exits 2.
+With no arguments, `tiktoken` runs `count` when stdin is piped or redirected.
+On an interactive terminal it displays usage on stderr and exits 2.
 
 ## Tokenizer selection
 
