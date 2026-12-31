@@ -138,6 +138,21 @@ This project is written as one or more Cargo crates. See the Rust website for se
 
 <https://www.rust-lang.org/learn/get-started>
 
+### Rust toolchains
+
+Rustup selects the compiler. Mise installs the developer utilities.
+
+| Channel | Used for | Update policy |
+| --- | --- | --- |
+| `stable` | Default builds, CLI, tests, coverage and publishing | Follow stable with `rustup update stable` |
+| `1.85.0` | Minimum supported compiler for the library and CLI | Change the manifest and Linux CI matrix together |
+| `nightly` | hk formatting and Clippy, plus legacy `#[bench]` targets | Floating, selected explicitly with `+nightly` |
+
+The test matrix sets `RUSTUP_TOOLCHAIN` so the minimum-version job overrides
+`rust-toolchain.toml`. To reproduce that job locally, run
+`CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback cargo +1.85.0 test --all-features`
+in a fresh checkout with that toolchain installed.
+
 For running commands, we use the [`just`](https://just.systems/man/en/) runner.
 
 Some commands to know:

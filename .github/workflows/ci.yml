@@ -41,6 +41,8 @@ jobs:
         timeout-minutes: 30
         runs-on: ${{ matrix.os }}
         env:
+            # Keep the MSRV job independent of the repository's stable default.
+            RUSTUP_TOOLCHAIN: ${{ matrix.toolchain || 'stable' }}
             CARGO_BUILD_TARGET: ${{ matrix.target }}
             CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
         steps:
@@ -51,7 +53,7 @@ jobs:
 
             - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
               with:
-                  toolchain: ${{ matrix.toolchain || 'stable' }}
+                  toolchain: ${{ env.RUSTUP_TOOLCHAIN }}
                   targets: ${{ matrix.target }}
 
             - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
