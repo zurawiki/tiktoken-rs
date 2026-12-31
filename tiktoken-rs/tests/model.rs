@@ -27,6 +27,22 @@ fn test_o_series_context_size() {
 }
 
 #[test]
+fn test_gpt6_context_size() {
+    for model in [
+        "gpt-6",
+        "gpt-6-astra",
+        "gpt-6-sol",
+        "gpt-6-luna",
+        "gpt-6-future",
+        "gpt-6.1",
+        "gpt-6-astra-2026-09-03",
+    ] {
+        assert_eq!(get_context_size(model), Some(1_050_000), "{model}");
+    }
+    assert_eq!(get_context_size("gpt-7"), None);
+}
+
+#[test]
 fn test_gpt5_context_size() {
     assert_eq!(get_context_size("gpt-5"), Some(400_000));
     assert_eq!(get_context_size("gpt-5-mini"), Some(400_000));
@@ -49,6 +65,14 @@ fn test_gpt5_context_size() {
 
 #[test]
 fn test_gpt4_context_size() {
+    assert_eq!(get_context_size("gpt-4"), Some(8192));
+    assert_eq!(get_context_size("gpt-4-turbo"), Some(128_000));
+    assert_eq!(get_context_size("gpt-4-turbo-preview"), Some(128_000));
+    assert_eq!(get_context_size("gpt-4-turbo-2024-04-09"), Some(128_000));
+    assert_eq!(
+        get_context_size("ft:gpt-4-turbo:org:name:id"),
+        Some(128_000)
+    );
     assert_eq!(get_context_size("gpt-4.5-preview"), Some(128_000));
     assert_eq!(get_context_size("gpt-4.1"), Some(1_047_576));
     assert_eq!(get_context_size("gpt-4.1-mini"), Some(1_047_576));
