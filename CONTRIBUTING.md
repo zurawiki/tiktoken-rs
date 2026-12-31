@@ -181,3 +181,9 @@ Commit messages should follow "The Seven Rules of a great Git commit message" li
 ## Attribution
 
 This guide is based on the **contributing-gen**. [Make your own](https://github.com/bttger/contributing-gen)!
+
+## Local workflow checks
+
+With [mise](https://mise.jdx.dev/) and Rust nightly with rustfmt installed,
+run `mise install` and `mise run check`. This runs hk with Arbitre for GitHub
+Actions and rustfmt for Rust. No Git hook installation is required.
