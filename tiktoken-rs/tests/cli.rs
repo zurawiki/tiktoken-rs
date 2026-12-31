@@ -14,7 +14,15 @@ fn run(args: &[&str], input: &[u8]) -> Output {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(input).unwrap();
+    // A usage error or explicit input can close stdin before the parent writes.
+    // Still collect the child's status and both output streams for assertions.
+    if let Err(err) = child.stdin.take().unwrap().write_all(input) {
+        assert_eq!(
+            err.kind(),
+            std::io::ErrorKind::BrokenPipe,
+            "{args:?}: {err}"
+        );
+    }
     child.wait_with_output().unwrap()
 }
 
