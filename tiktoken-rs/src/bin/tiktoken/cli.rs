@@ -6,7 +6,7 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{Parser, Subcommand, ValueEnum, builder::styling::AnsiColor};
 use serde::Serialize;
 
 use crate::engine::Engine;
@@ -82,6 +82,11 @@ struct Model {
     context_size: Option<usize>,
 }
 
+fn warn(message: std::fmt::Arguments<'_>) {
+    let yellow = AnsiColor::Yellow.on_default().bold();
+    anstream::eprintln!("tiktoken: {yellow}warning:{yellow:#} {message}");
+}
+
 impl Args {
     pub fn run(self, engine: &impl Engine, stdin: impl Read) -> Result<String> {
         match self {
@@ -92,15 +97,15 @@ impl Args {
                 file,
             } => {
                 let model = model.as_deref().unwrap_or_else(|| {
-                    eprintln!("tiktoken: warning: no model specified, assuming {DEFAULT_MODEL}");
+                    warn(format_args!("no model specified, assuming {DEFAULT_MODEL}"));
                     DEFAULT_MODEL
                 });
                 // Resolve the model before blocking on a possibly unbounded pipe.
                 let count = engine.counter(model)?;
                 if let Some(source) = engine.estimated_from(model) {
-                    eprintln!(
-                        "tiktoken: warning: estimating tokenizer and context window from {source}"
-                    );
+                    warn(format_args!(
+                        "estimating tokenizer and context window from {source}"
+                    ));
                 }
                 let input = read_input(text, file, stdin)?;
                 let token_count = count(&input);

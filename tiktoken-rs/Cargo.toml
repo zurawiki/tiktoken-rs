@@ -22,6 +22,7 @@ path = "src/bin/tiktoken/main.rs"
 required-features = ["cli"]
 
 [dependencies]
+anstream = { version = "1", optional = true }
 anyhow = "1.0.102"
 async-openai = { version = "0.34.0", optional = true, default-features = false, features = ["chat-completion-types"] }
 base64 = "0.22.1"
@@ -35,6 +36,6 @@ serde = { version = "1", optional = true, features = ["derive"] }
 serde_json = { version = "1", optional = true }
 
 [features]
-cli = ["dep:clap", "dep:serde", "dep:serde_json"]
+cli = ["dep:anstream", "dep:clap", "dep:serde", "dep:serde_json"]
 async-openai = ["dep:async-openai"]
 dhat-heap = ["dep:dhat"]

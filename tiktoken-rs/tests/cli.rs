@@ -7,6 +7,7 @@ use serde_json::Value;
 
 fn run(args: &[&str], input: &[u8]) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_tiktoken"))
+        .env_remove("CLICOLOR_FORCE")
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -34,6 +35,30 @@ fn checked_output(args: &[&str], input: &[u8], expected_stderr: &str) -> String 
     assert!(output.status.success(), "{output:?}");
     assert_eq!(output.stderr, expected_stderr.as_bytes(), "{args:?}");
     String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn warning_color_respects_no_color_and_leaves_stdout_plain() {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_tiktoken"));
+    command
+        .args(["count", "-t", "hello"])
+        .env_remove("NO_COLOR")
+        .env("CLICOLOR_FORCE", "1");
+    let colored = command.output().unwrap();
+    let plain = command.env("NO_COLOR", "1").output().unwrap();
+    for output in [&colored, &plain] {
+        assert!(output.status.success());
+        assert_eq!(output.stdout, b"1\n");
+    }
+    assert!(
+        String::from_utf8(colored.stderr)
+            .unwrap()
+            .contains("warning:\x1b[0m ")
+    );
+    assert_eq!(
+        plain.stderr,
+        b"tiktoken: warning: no model specified, assuming gpt-6.3-astra\n"
+    );
 }
 
 #[test]

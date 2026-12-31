@@ -127,6 +127,8 @@ release. For example, a hypothetical `gpt-6.4-mini` inherits the tokenizer
 and window of `gpt-5.4-mini`. JSON retains the requested ID. Existing prefix
 matches alone do not trigger this warning.
 
+On color-capable terminals the `warning:` label appears in bold yellow.
+Redirected stderr stays plain by default. Set `NO_COLOR=1` to disable color.
 Diagnostics go to stderr. Lookup and input failures produce no partial count.
 Scripts should check the exit status before reading JSON.
 
