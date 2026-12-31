@@ -39,7 +39,7 @@ fn test_gpt6_context_size() {
     ] {
         assert_eq!(get_context_size(model), Some(1_050_000), "{model}");
     }
-    assert_eq!(get_context_size("gpt-7"), None);
+    assert_eq!(get_context_size("gpt-60"), None);
 }
 
 #[test]
@@ -62,7 +62,7 @@ fn gpt6_tokenizer_is_available_for_releases_and_snapshots() {
     ] {
         assert_eq!(get_tokenizer(id), Some(Tokenizer::O200kBase), "{id}");
     }
-    for id in ["gpt-60", "gpt-6_future", "gpt-7"] {
+    for id in ["gpt-60", "gpt-6_future", "gpt-70"] {
         assert_eq!(get_tokenizer(id), None, "{id}");
     }
 }
@@ -185,5 +185,65 @@ fn reference_windows_override_broad_family_defaults() {
             tiktoken_rs::tokenizer::get_tokenizer(model).is_some(),
             "{model}"
         );
+    }
+}
+
+#[test]
+fn unlisted_gpt_versions_inherit_the_latest_matching_variant() {
+    use tiktoken_rs::model::estimated_from;
+    use tiktoken_rs::tokenizer::{Tokenizer, get_tokenizer, model_names};
+
+    // Hypothetical releases, deliberately absent from the public catalog.
+    for (id, source, window) in [
+        ("gpt-5.7", "gpt-5.5", 1_050_000),
+        ("gpt-5.10-cyber", "gpt-5.6-cyber", 400_000),
+        ("gpt-6.4-astra", "gpt-6.3-astra", 1_050_000),
+        ("gpt-6.4-mini", "gpt-5.4-mini", 400_000),
+        ("gpt-6.4-nano-2027-01-01", "gpt-5.4-nano", 400_000),
+        ("gpt-6.4-codex-spark", "gpt-5.3-codex-spark", 128_000),
+        (
+            "ft:gpt-6.4-chat-latest:org:id",
+            "gpt-5.3-chat-latest",
+            128_000,
+        ),
+        ("gpt-7", "gpt-6", 1_050_000),
+        ("gpt-7.1-sol", "gpt-6.2-sol", 1_050_000),
+    ] {
+        assert_eq!(estimated_from(id), Some(source), "{id}");
+        assert_eq!(get_tokenizer(id), Some(Tokenizer::O200kBase), "{id}");
+        assert_eq!(get_context_size(id), Some(window), "{id}");
+        assert!(!model_names().any(|name| name == id));
+    }
+}
+
+#[test]
+fn registered_entries_and_unrelated_names_are_never_extrapolated() {
+    use tiktoken_rs::model::estimated_from;
+    use tiktoken_rs::tokenizer::{get_tokenizer, model_names};
+    assert_eq!(
+        get_tokenizer("gpt-35-turbo"),
+        Some(tiktoken_rs::tokenizer::Tokenizer::Cl100kBase)
+    );
+    for id in model_names().chain([
+        "gpt-5.5-pro-2026-04-23",
+        "ft:gpt-6.3-astra:org:id",
+        "gpt-5.5-unknown",
+        "gpt-oss-20b",
+    ]) {
+        assert_eq!(estimated_from(id), None, "{id}");
+    }
+    for id in [
+        "gpt-7-unknown",
+        "gpt-7-",
+        "gpt-7.beta",
+        "gpt-7.1.2",
+        "gpt-07",
+        "gpt-70",
+        "gpt-8",
+        "other-7-mini",
+    ] {
+        assert_eq!(estimated_from(id), None, "{id}");
+        assert_eq!(get_context_size(id), None, "{id}");
+        assert_eq!(get_tokenizer(id), None, "{id}");
     }
 }

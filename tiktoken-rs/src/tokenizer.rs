@@ -33,7 +33,8 @@ pub fn model_names() -> impl Iterator<Item = &'static str> {
 
 /// Returns the tokenizer type used by a model.
 ///
-/// Registered model names take precedence over matching family prefixes.
+/// Registered names take precedence over [version estimates](crate::model::estimated_from)
+/// and family prefixes. An inferred tokenizer may differ from the released model.
 ///
 /// # Arguments
 ///
