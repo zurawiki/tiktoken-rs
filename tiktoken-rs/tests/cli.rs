@@ -111,3 +111,31 @@ fn help_and_version_do_not_require_input() {
         format!("tiktoken {}\n", env!("CARGO_PKG_VERSION"))
     );
 }
+
+#[test]
+fn default_and_explicit_models_select_the_expected_tokenizers() {
+    // This input gives different counts for o200k_base, cl100k_base and r50k_base.
+    let text = "こんにちは世界 👋".as_bytes();
+    let default = success(&["count", "-o", "json"], text);
+    let record: Value = serde_json::from_str(&default).unwrap();
+    assert_eq!(record["model"], "gpt-4.1");
+    assert_eq!(record["token_count"], 4);
+    assert_eq!(success(&["count", "-m", "gpt-4"], text), "6\n");
+    assert_eq!(success(&["count", "-m", "gpt2"], text), "12\n");
+}
+
+#[test]
+fn invalid_selectors_and_operands_are_usage_errors() {
+    for args in [
+        &[][..],
+        &["get"],
+        &["count", "-m", "gpt-4", "-m", "gpt2"],
+        &["count", "-t", "hi", "-"],
+        &["count", "a", "b"],
+        &["get", "models", "-o", "plain"],
+    ] {
+        let output = run(args, b"");
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert!(output.stdout.is_empty());
+    }
+}
