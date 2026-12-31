@@ -95,3 +95,20 @@ fn test_unknown_model_returns_none() {
     assert_eq!(get_context_size("not-a-model"), None);
     assert_eq!(get_context_size(""), None);
 }
+
+#[test]
+fn legacy_model_variants_take_precedence_over_family_defaults() {
+    for (model, expected) in [
+        ("gpt-3.5-turbo-instruct", 4096),
+        ("gpt-3.5-turbo-instruct-0914", 4096),
+        ("gpt-35-turbo-instruct", 4096),
+        ("gpt-3.5-turbo", 16_385),
+        ("davinci-002", 16_384),
+        ("ft:babbage-002:custom", 16_384),
+        ("babbage-002", 16_384),
+        ("davinci", 2049),
+        ("babbage", 2049),
+    ] {
+        assert_eq!(get_context_size(model), Some(expected), "{model}");
+    }
+}
