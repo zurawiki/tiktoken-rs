@@ -209,3 +209,75 @@ fn invalid_selectors_and_operands_are_usage_errors() {
         assert!(output.stdout.is_empty());
     }
 }
+
+#[test]
+fn token_ids_round_trip_without_changing_the_input() {
+    let text = "  世界 👋 e\u{301}\0\r\n<|endoftext|>\n\n";
+    for (model, format) in [
+        ("gpt2", "plain"),
+        ("text-davinci-003", "json"),
+        ("text-davinci-edit-001", "plain"),
+        ("gpt-4", "json"),
+        ("gpt-4o", "plain"),
+        ("gpt-oss-20b", "json"),
+    ] {
+        let encoded = success(&["encode", "-m", model, "-o", format], text.as_bytes());
+        let ids: Vec<u32> = if format == "json" {
+            serde_json::from_str(&encoded).unwrap()
+        } else {
+            encoded
+                .split_whitespace()
+                .map(|id| id.parse().unwrap())
+                .collect()
+        };
+        assert_eq!(
+            ids,
+            tiktoken_rs::bpe_for_model(model)
+                .unwrap()
+                .encode_ordinary(text)
+        );
+        assert_eq!(
+            success(&["decode", "-m", model, "-"], encoded.as_bytes()),
+            text
+        );
+    }
+}
+
+#[test]
+fn decode_accepts_plain_or_json_and_preserves_empty_input() {
+    assert_eq!(
+        success(&["encode", "-m", "gpt2", "-t", "hello world"], b""),
+        "31373 995\n"
+    );
+    assert_eq!(
+        success(&["decode", "-m", "gpt2", "-t", "31373\t995"], b""),
+        "hello world"
+    );
+    assert_eq!(
+        success(&["decode", "-m", "gpt2", "-o", "json"], b" [31373,995]\n"),
+        "\"hello world\"\n"
+    );
+    for format in ["plain", "json"] {
+        let encoded = with_default(&["encode", "-o", format], b"");
+        assert_eq!(with_default(&["decode"], encoded.as_bytes()), "");
+    }
+}
+
+#[test]
+fn invalid_ids_and_invalid_utf8_fail_without_partial_output() {
+    // GPT-2 token 128 is an incomplete UTF-8 sequence.
+    for input in [
+        "31373 nope",
+        "-1",
+        "4294967296",
+        "31373 999999",
+        "[1.5]",
+        "[1,",
+        "31373 128",
+    ] {
+        let result = run(&["decode", "-m", "gpt2"], input.as_bytes());
+        assert_eq!(result.status.code(), Some(1), "{input}");
+        assert!(result.stdout.is_empty());
+        assert!(!result.stderr.is_empty());
+    }
+}

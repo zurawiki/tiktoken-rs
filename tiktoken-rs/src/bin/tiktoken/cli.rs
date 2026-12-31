@@ -9,7 +9,7 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand, ValueEnum, builder::styling::AnsiColor};
 use serde::Serialize;
 
-use crate::engine::Engine;
+use crate::engine::{Codec, Engine};
 
 const DEFAULT_MODEL: &str = "gpt-6.3-astra";
 
@@ -17,31 +17,39 @@ const DEFAULT_MODEL: &str = "gpt-6.3-astra";
 #[command(
     name = "tiktoken",
     version,
-    about = "Count tokens locally and inspect model context windows",
+    about = "Count, encode and decode tokens locally and inspect model context windows",
     after_help = "\
 Examples:
   printf 'hello world' | tiktoken count
   tiktoken count -m gpt-4o -o json prompt.txt
   tiktoken count --text 'hello world'
+  tiktoken encode -m gpt-4o prompt.txt | tiktoken decode -m gpt-4o
   tiktoken get models -o wide"
 )]
 pub enum Args {
     /// Count ordinary tokens in one UTF-8 input, preserving whitespace
-    Count {
-        #[arg(short, long, help = format!("Model name or snapshot (default: {DEFAULT_MODEL}, warns on stderr)"))]
-        model: Option<String>,
-        /// Output format
-        #[arg(short, long, value_enum, default_value = "plain")]
-        output: CountOutput,
-        /// Count literal text instead of reading a file or stdin
-        #[arg(short, long, conflicts_with = "file")]
-        text: Option<String>,
-        /// File to read (default or - for stdin)
-        file: Option<PathBuf>,
-    },
+    Count(Input),
+    /// Encode ordinary UTF-8 text as space-separated token IDs or a JSON array
+    Encode(Input),
+    /// Decode whitespace-separated IDs or a JSON array to UTF-8 without adding a newline
+    Decode(Input),
     /// Inspect the local model catalog
     #[command(subcommand)]
     Get(Resource),
+}
+
+#[derive(clap::Args)]
+pub struct Input {
+    #[arg(short, long, help = format!("Model name or snapshot (default: {DEFAULT_MODEL}, warns on stderr)"))]
+    model: Option<String>,
+    /// Output format
+    #[arg(short, long, value_enum, default_value = "plain")]
+    output: OutputFormat,
+    /// Read literal text or token IDs instead of reading a file or stdin
+    #[arg(short, long, conflicts_with = "file")]
+    text: Option<String>,
+    /// File to read (default or - for stdin)
+    file: Option<PathBuf>,
 }
 
 #[derive(Subcommand)]
@@ -55,7 +63,7 @@ pub enum Resource {
 }
 
 #[derive(Clone, ValueEnum)]
-pub enum CountOutput {
+pub enum OutputFormat {
     Plain,
     Json,
 }
@@ -87,29 +95,89 @@ fn warn(message: std::fmt::Arguments<'_>) {
     anstream::eprintln!("tiktoken: {yellow}warning:{yellow:#} {message}");
 }
 
+fn parse_ids(input: &str) -> Result<Vec<u32>> {
+    if input.trim_start().starts_with('[') {
+        return serde_json::from_str(input).context("expected a JSON array of unsigned token IDs");
+    }
+    input
+        .split_whitespace()
+        .enumerate()
+        .map(|(index, id)| {
+            id.parse::<u32>()
+                .with_context(|| format!("invalid token ID at position {}", index + 1))
+        })
+        .collect()
+}
+
+impl Input {
+    fn resolve(
+        &self,
+        engine: &impl Engine,
+        stdin: impl Read,
+    ) -> Result<(&str, impl Codec, String)> {
+        let model = self.model.as_deref().unwrap_or_else(|| {
+            warn(format_args!("no model specified, assuming {DEFAULT_MODEL}"));
+            DEFAULT_MODEL
+        });
+        // Resolve before blocking on a possibly unbounded pipe.
+        let codec = engine.codec(model)?;
+        if let Some(source) = engine.estimated_from(model) {
+            warn(format_args!(
+                "estimating tokenizer and context window from {source}"
+            ));
+        }
+        let input = read_input(self.text.as_deref(), self.file.as_deref(), stdin)?;
+        Ok((model, codec, input))
+    }
+}
+
 impl Args {
     pub fn run(self, engine: &impl Engine, stdin: impl Read) -> Result<String> {
+        let raw = matches!(
+            &self,
+            Self::Decode(Input {
+                output: OutputFormat::Plain,
+                ..
+            })
+        );
+        let mut output = self.render(engine, stdin)?;
+        if !raw {
+            output.push('\n');
+        }
+        Ok(output)
+    }
+
+    fn render(self, engine: &impl Engine, stdin: impl Read) -> Result<String> {
         match self {
-            Self::Count {
-                model,
-                output,
-                text,
-                file,
-            } => {
-                let model = model.as_deref().unwrap_or_else(|| {
-                    warn(format_args!("no model specified, assuming {DEFAULT_MODEL}"));
-                    DEFAULT_MODEL
-                });
-                // Resolve the model before blocking on a possibly unbounded pipe.
-                let count = engine.counter(model)?;
-                if let Some(source) = engine.estimated_from(model) {
-                    warn(format_args!(
-                        "estimating tokenizer and context window from {source}"
-                    ));
+            Self::Encode(args) => {
+                let (_, codec, input) = args.resolve(engine, stdin)?;
+                let ids = codec.encode(&input);
+                match args.output {
+                    OutputFormat::Json => Ok(serde_json::to_string(&ids)?),
+                    OutputFormat::Plain => {
+                        let mut line = String::new();
+                        for id in ids {
+                            if !line.is_empty() {
+                                line.push(' ');
+                            }
+                            write!(line, "{id}")?;
+                        }
+                        Ok(line)
+                    }
                 }
-                let input = read_input(text, file, stdin)?;
-                let token_count = count(&input);
-                if matches!(output, CountOutput::Plain) {
+            }
+            Self::Decode(args) => {
+                let (_, codec, input) = args.resolve(engine, stdin)?;
+                let text = codec.decode(&parse_ids(&input)?)?;
+                match args.output {
+                    OutputFormat::Plain => Ok(text),
+                    OutputFormat::Json => Ok(serde_json::to_string(&text)?),
+                }
+            }
+            Self::Count(args) => {
+                let (model, codec, input) = args.resolve(engine, stdin)?;
+                let token_count = codec.count(&input);
+                if matches!(args.output, OutputFormat::Plain) {
                     return Ok(token_count.to_string());
                 }
                 let context_size = engine.context_size(model);
@@ -154,13 +222,12 @@ impl Args {
     }
 }
 
-fn read_input(text: Option<String>, file: Option<PathBuf>, mut stdin: impl Read) -> Result<String> {
+fn read_input(text: Option<&str>, file: Option<&Path>, mut stdin: impl Read) -> Result<String> {
     if let Some(text) = text {
-        return Ok(text);
+        return Ok(text.to_owned());
     }
-    if let Some(path) = file.filter(|p| p != Path::new("-")) {
-        return fs::read_to_string(&path)
-            .with_context(|| format!("cannot read {}", path.display()));
+    if let Some(path) = file.filter(|p| *p != Path::new("-")) {
+        return fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()));
     }
     let mut buf = String::new();
     stdin
@@ -175,9 +242,26 @@ mod tests {
 
     struct Fake;
 
+    impl Codec for Fake {
+        fn count(&self, text: &str) -> usize {
+            text.len()
+        }
+        fn encode(&self, text: &str) -> Vec<u32> {
+            text.bytes().map(u32::from).collect()
+        }
+        fn decode(&self, ids: &[u32]) -> Result<String> {
+            let bytes = ids
+                .iter()
+                .copied()
+                .map(u8::try_from)
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(String::from_utf8(bytes)?)
+        }
+    }
+
     impl Engine for Fake {
-        fn counter(&self, _: &str) -> Result<impl Fn(&str) -> usize> {
-            Ok(str::len)
+        fn codec(&self, _: &str) -> Result<impl Codec> {
+            Ok(Fake)
         }
 
         fn context_size(&self, _: &str) -> Option<usize> {
@@ -204,8 +288,17 @@ mod tests {
     }
 
     #[test]
+    fn commands_use_the_injected_codec() {
+        let encode = Args::parse_from(["tiktoken", "encode", "-m", "fake"]);
+        let ids = encode.run(&Fake, "é".as_bytes()).unwrap();
+        assert_eq!(ids, "195 169\n");
+        let decode = Args::parse_from(["tiktoken", "decode", "-m", "fake"]);
+        assert_eq!(decode.run(&Fake, ids.as_bytes()).unwrap(), "é");
+    }
+
+    #[test]
     fn catalog_order_is_independent_of_engine_order() {
         let args = Args::parse_from(["tiktoken", "get", "models"]);
-        assert_eq!(args.run(&Fake, std::io::empty()).unwrap(), "a\nz");
+        assert_eq!(args.run(&Fake, std::io::empty()).unwrap(), "a\nz\n");
     }
 }

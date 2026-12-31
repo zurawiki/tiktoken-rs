@@ -31,6 +31,11 @@ printf 'hello world' | tiktoken
 tiktoken count --text 'hello world'
 tiktoken count -m gpt-4o -o json prompt.txt
 tiktoken count -- -filename
+tiktoken encode -m gpt2 -t 'hello world' -o json
+# [31373,995]
+tiktoken decode -m gpt2 -t '31373 995'
+# hello world
+tiktoken encode -m gpt-4o prompt.txt | tiktoken decode -m gpt-4o | cmp prompt.txt -
 tiktoken get models
 tiktoken get models -o wide
 tiktoken get models -o json
@@ -49,6 +54,11 @@ The default output is a single decimal count. With `-o json`, the command return
 `model`, `token_count`, `context_size`, `remaining_tokens`, and `usage_percentage`.
 Remaining capacity excludes chat framing and bottoms out at zero. Usage can
 exceed 100%. Unknown context sizes and their derived fields are `null`.
+
+`encode` prints space-separated token IDs or a JSON array with `-o json`.
+`decode` accepts either format and writes the original UTF-8 text without
+adding a newline. Use the same model on both sides. IDs alone cannot
+identify the vocabulary. For a JSON string, use `decode -o json`.
 
 `get models` lists registered names and aliases in sorted order. Dated snapshots
 recognized only by prefix are omitted. Use `-o wide` for a tab-separated table

@@ -15,7 +15,11 @@ fn main() -> ExitCode {
     let result = args.run(&engine::Tiktoken, io::stdin().lock());
     match result {
         Ok(output) => {
-            if let Err(err) = writeln!(io::stdout().lock(), "{output}") {
+            let mut stdout = io::stdout().lock();
+            if let Err(err) = stdout
+                .write_all(output.as_bytes())
+                .and_then(|()| stdout.flush())
+            {
                 if err.kind() != io::ErrorKind::BrokenPipe {
                     eprintln!("tiktoken: cannot write stdout: {err}");
                     return ExitCode::FAILURE;

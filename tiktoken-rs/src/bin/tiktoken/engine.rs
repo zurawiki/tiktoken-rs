@@ -2,8 +2,28 @@
 
 use anyhow::Result;
 
+pub trait Codec {
+    fn count(&self, text: &str) -> usize;
+    fn encode(&self, text: &str) -> Vec<u32>;
+    fn decode(&self, ids: &[u32]) -> Result<String>;
+}
+
+impl Codec for &tiktoken_rs::CoreBPE {
+    fn count(&self, text: &str) -> usize {
+        self.count_ordinary(text)
+    }
+
+    fn encode(&self, text: &str) -> Vec<u32> {
+        self.encode_ordinary(text)
+    }
+
+    fn decode(&self, ids: &[u32]) -> Result<String> {
+        tiktoken_rs::CoreBPE::decode(self, ids)
+    }
+}
+
 pub trait Engine {
-    fn counter(&self, model: &str) -> Result<impl Fn(&str) -> usize>;
+    fn codec(&self, model: &str) -> Result<impl Codec>;
     fn context_size(&self, model: &str) -> Option<usize>;
     fn estimated_from(&self, model: &str) -> Option<&'static str>;
     fn models(&self) -> impl Iterator<Item = &'static str>;
@@ -12,9 +32,8 @@ pub trait Engine {
 pub struct Tiktoken;
 
 impl Engine for Tiktoken {
-    fn counter(&self, model: &str) -> Result<impl Fn(&str) -> usize> {
-        let bpe = tiktoken_rs::bpe_for_model(model)?;
-        Ok(move |text: &str| bpe.count_ordinary(text))
+    fn codec(&self, model: &str) -> Result<impl Codec> {
+        tiktoken_rs::bpe_for_model(model)
     }
 
     fn context_size(&self, model: &str) -> Option<usize> {

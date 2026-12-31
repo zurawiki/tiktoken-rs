@@ -7,6 +7,8 @@ is a proposal for review. All earlier sections describe the current draft.
 
 ```text
 tiktoken count [-m MODEL] [-o plain|json] [-t TEXT | [--] FILE]
+tiktoken encode [-m MODEL] [-o plain|json] [-t TEXT | [--] FILE]
+tiktoken decode [-m MODEL] [-o plain|json] [-t IDS | [--] FILE]
 tiktoken get models [-o name|wide|json]
 tiktoken help [COMMAND ...]
 tiktoken -h | --help
@@ -20,9 +22,9 @@ environment variables and configuration files.
 
 | Scope | Short | Long | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| count | -m | --model MODEL | gpt-6.3-astra | Case-sensitive model name, snapshot or fine-tuned ID |
-| count | -t | --text TEXT | absent | One literal argument, including an empty string |
-| count | -o | --output FORMAT | plain | plain or json |
+| count, encode, decode | -m | --model MODEL | gpt-6.3-astra | Case-sensitive model name, snapshot or fine-tuned ID |
+| count, encode, decode | -t | --text TEXT | absent | One literal argument, including an empty string |
+| count, encode, decode | -o | --output FORMAT | plain | plain or json |
 | get models | -o | --output FORMAT | name | name, wide or json |
 | Any command | -h | --help | | Show help for that command and exit |
 | Root | -V | --version | | Print the package version and exit |
@@ -51,20 +53,20 @@ instances. These examples refer to the mappings in this repository.
 `gpt2` and `gpt-2` resolve to the library's Gpt2 variant, which shares the
 r50k_base instance. The full set of exact model names comes from `get models`.
 
-1. For `ft:BASE:...`, resolve BASE. Retain the supplied ID for JSON output.
+1. For `ft:BASE:...`, resolve BASE. Retain the supplied ID for count JSON.
 2. Try an exact name, then a registered release with a dated snapshot suffix,
    then a [version estimate](../tiktoken-rs/src/catalog/estimate.rs) from the most
    recent matching GPT variant. Finally, try the longest matching tokenizer prefix in the [catalog](../tiktoken-rs/src/catalog/data.rs). Prefix matches can accept unlisted or future names.
 3. If there is no mapping, fail with exit 1 before opening a file or reading
    stdin. Never guess an encoding from a context window or silently fall back.
-4. Use the cached tokenizer to count ordinary text. For JSON, independently look
+4. Use the cached tokenizer for the selected operation. For count JSON, independently look
    up [context capacity](../tiktoken-rs/src/model.rs). A known tokenizer with an
    unknown window still produces a valid count. For example, `code-search-ada-code-001` has no
    window here. The reverse case, such as `gpt-4.5` in this revision, fails at step 3.
 
 ## Input contract
 
-| Arguments after count | Source |
+| Arguments after count, encode or decode | Source |
 | --- | --- |
 | none or `-` | stdin, including interactive input until EOF |
 | `prompt.txt` | File relative to the working directory |
@@ -82,9 +84,36 @@ count as ordinary text. Use `printf %s` to avoid an extra trailing newline.
 This counts input text only. Chat framing, tool schemas and output limits are
 outside this command's scope.
 
+## Round-trip UTF-8 text
+
+Use the same model on both sides. Token IDs carry no model information.
+A different vocabulary can turn valid IDs into unrelated text.
+
+```sh
+tiktoken encode -m gpt2 -t 'hello world'
+# 31373 995
+tiktoken encode -m gpt2 -o json -t 'hello world'
+# [31373,995]
+tiktoken decode -m gpt2 -t '[31373,995]' -o json
+# "hello world"
+tiktoken encode -m gpt-4o prompt.txt | tiktoken decode -m gpt-4o | cmp prompt.txt -
+```
+
+`encode` treats special-token spellings as ordinary text. It emits one line
+of space-separated decimal IDs, or a JSON array with `-o json`. Empty input
+produces an empty line or `[]`.
+
+`decode` accepts whitespace-separated unsigned IDs or a JSON array. It
+decodes the entire sequence before validating UTF-8, since one character
+can span several tokens. Malformed input, unknown IDs and invalid UTF-8
+exit 1 without partial output. Plain output preserves all original bytes,
+including a missing final newline. Use `-o json` for a JSON string instead.
+Round trips preserve text. Arbitrary ID sequences can encode the same
+text, so encoding decoded IDs may produce a different sequence.
+
 ## Output and errors
 
-Successful output goes to stdout with one final newline. No progress messages
+Successful output goes to stdout with one final newline except for plain decoded text. No progress messages
 or prompts are printed. Counts use the following formats.
 
 - `plain` prints an unsigned decimal integer.
@@ -115,7 +144,7 @@ names and aliases lexicographically. Estimated names and prefix-only matches are
 | 1 | Model lookup, input, invalid UTF-8 or other output failure |
 | 2 | Command-line syntax error |
 
-When `count` runs without `--model`, it writes one warning to stderr before
+When `count`, `encode` or `decode` runs without `--model`, it writes one warning to stderr before
 reading input. Explicitly selecting any model, including the default, suppresses
 this warning. Help, version and catalog commands never assume a model.
 
@@ -125,7 +154,7 @@ tiktoken: warning: no model specified, assuming gpt-6.3-astra
 
 A version estimate produces a separate stderr warning naming the earlier
 release. For example, a hypothetical `gpt-6.4-mini` inherits the tokenizer
-and window of `gpt-5.4-mini`. JSON retains the requested ID. Existing prefix
+and window of `gpt-5.4-mini`. Count JSON retains the requested ID. Existing prefix
 matches alone do not trigger this warning.
 
 On color-capable terminals the `warning:` label appears in bold yellow.
