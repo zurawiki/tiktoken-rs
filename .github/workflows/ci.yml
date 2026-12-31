@@ -57,13 +57,9 @@ jobs:
             - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
             - run: cargo test
-            - run: cargo build
             - run: cargo test --all-features
-            - name: Check CLI permutations across all registered models
-              if: runner.os == 'Linux' && !matrix.toolchain
-              run: cargo test --release --features cli --bin tiktoken -- matrix::all_models --ignored --nocapture
 
-    lint:
+    checks:
         timeout-minutes: 30
         runs-on: ubuntu-latest
         steps:
@@ -80,6 +76,8 @@ jobs:
 
             - run: cargo +nightly fmt --all -- --check
             - run: cargo +nightly clippy --all-features --all-targets -- -D warnings --allow deprecated
+            - run: cargo +stable package --all-features
+            - run: cargo +stable test --release --features cli --bin tiktoken -- --ignored
 
     should-publish:
         name: Check crates.io for the current version
@@ -115,7 +113,7 @@ jobs:
 
     publish:
         name: Publish to crates.io
-        needs: [test, lint, should-publish]
+        needs: [test, checks, should-publish]
         if: needs.should-publish.outputs.publish_tag != ''
         timeout-minutes: 30
         runs-on: ubuntu-latest
