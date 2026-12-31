@@ -59,6 +59,9 @@ jobs:
             - run: cargo test
             - run: cargo build
             - run: cargo test --all-features
+            - name: Check CLI permutations across all registered models
+              if: runner.os == 'Linux' && !matrix.toolchain
+              run: cargo test --release --features cli --bin tiktoken -- matrix::all_models --ignored --nocapture
 
     lint:
         timeout-minutes: 30
