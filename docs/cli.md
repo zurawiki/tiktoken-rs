@@ -3,6 +3,9 @@
 This describes the optional `cli` feature of `tiktoken-rs`. The last section
 is a proposal for review. All earlier sections describe the current draft.
 
+The stdin workflow and JSON fields build on [Kyle Rader’s original CLI
+proposal](https://github.com/zurawiki/tiktoken-rs/pull/115).
+
 ## Commands and defaults
 
 ```text
@@ -88,10 +91,10 @@ or prompts are printed. Counts use the following formats.
 
 - `plain` prints an unsigned decimal integer.
 - `json` prints one compact object. For example,
-  `tiktoken count -m gpt-4 -o json --text 'hello world'` produces
+  `printf 'Hello, world!' | tiktoken count -m gpt-4 -o json` produces
 
 ```json
-{"model":"gpt-4","token_count":2,"context_size":8192,"remaining_tokens":8190,"usage_percentage":0.0244140625}
+{"model":"gpt-4","token_count":4,"context_size":8192,"remaining_tokens":8188,"usage_percentage":0.048828125}
 ```
 
 `remaining_tokens` is max(context_size − token_count, 0). It describes remaining
