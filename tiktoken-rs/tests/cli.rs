@@ -23,10 +23,15 @@ fn success(args: &[&str], input: &[u8]) -> String {
 }
 
 fn with_default(args: &[&str], input: &[u8]) -> String {
+    let command = match args.first() {
+        Some(&"encode") => "encode",
+        Some(&"decode") => "decode",
+        _ => "count",
+    };
     checked_output(
         args,
         input,
-        "tiktoken: warning: no model specified, assuming gpt-6.3-astra\n",
+        &format!("tiktoken {command}: warning: no model specified, assuming gpt-6.3-astra\n"),
     )
 }
 
@@ -57,7 +62,7 @@ fn warning_color_respects_no_color_and_leaves_stdout_plain() {
     );
     assert_eq!(
         plain.stderr,
-        b"tiktoken: warning: no model specified, assuming gpt-6.3-astra\n"
+        b"tiktoken count: warning: no model specified, assuming gpt-6.3-astra\n"
     );
 }
 
@@ -99,7 +104,7 @@ fn estimated_model_warns_without_changing_the_json_model_id() {
     let output = checked_output(
         &["count", "-m", "gpt-6.4-mini", "-o", "json"],
         b"hello world",
-        "tiktoken: warning: estimating tokenizer and context window from gpt-5.4-mini\n",
+        "tiktoken count: warning: estimating tokenizer and context window from gpt-5.4-mini\n",
     );
     let record: Value = serde_json::from_str(&output).unwrap();
     assert_eq!(record["model"], "gpt-6.4-mini");
@@ -294,5 +299,50 @@ fn invalid_ids_and_invalid_utf8_fail_without_partial_output() {
         assert_eq!(result.status.code(), Some(1), "{input}");
         assert!(result.stdout.is_empty());
         assert!(!result.stderr.is_empty());
+    }
+}
+
+#[test]
+fn pipeline_keeps_colored_warnings_separate_and_preserves_unterminated_text() {
+    use std::fs::{self, File};
+
+    // Give both processes the same stderr handle, just like a shell pipeline.
+    let path = std::env::temp_dir().join(format!("tiktoken-pipeline-{}.log", std::process::id()));
+    let log = File::create_new(&path).unwrap();
+    let command = |name: &str| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_tiktoken"));
+        cmd.arg(name)
+            .env_remove("NO_COLOR")
+            .env("CLICOLOR_FORCE", "1")
+            .stderr(log.try_clone().unwrap())
+            .stdout(Stdio::piped());
+        cmd
+    };
+    let mut encoder = command("encode").stdin(Stdio::piped()).spawn().unwrap();
+    let decoder = command("decode")
+        .stdin(encoder.stdout.take().unwrap())
+        .spawn()
+        .unwrap();
+    let text = "Hello, 世界! 🚀".as_bytes();
+    encoder.stdin.take().unwrap().write_all(text).unwrap();
+    let status = encoder.wait().unwrap();
+    let output = decoder.wait_with_output().unwrap();
+    drop(log);
+    let messages = fs::read_to_string(&path).unwrap();
+    fs::remove_file(path).unwrap();
+    assert!(status.success() && output.status.success(), "{messages}");
+    assert_eq!(output.stdout, text);
+    let mut lines: Vec<_> = messages.lines().collect();
+    lines.sort_unstable();
+    assert_eq!(lines.len(), 2, "{messages}");
+    for (line, verb) in lines.iter().zip(["decode", "encode"]) {
+        assert!(
+            line.starts_with(&format!("tiktoken {verb}: \x1b[")),
+            "{line}"
+        );
+        assert!(
+            line.ends_with("warning:\x1b[0m no model specified, assuming gpt-6.3-astra"),
+            "{line}"
+        );
     }
 }

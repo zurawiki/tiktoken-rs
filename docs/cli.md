@@ -153,13 +153,18 @@ reading input. Explicitly selecting any model, including the default, suppresses
 this warning. Help, version and catalog commands never assume a model.
 
 ```text
-tiktoken: warning: no model specified, assuming gpt-6.3-astra
+tiktoken count: warning: no model specified, assuming gpt-6.3-astra
 ```
 
 A version estimate produces a separate stderr warning naming the earlier
 release. For example, a hypothetical `gpt-6.4-mini` inherits the tokenizer
 and window of `gpt-5.4-mini`. Count JSON retains the requested ID. Existing prefix
 matches alone do not trigger this warning.
+
+In a pipeline each command names itself in its own warning. The two warnings
+can arrive in either order. Pass the same explicit model to both commands
+to suppress default warnings. Plain decode preserves the final newline
+exactly, so shells such as zsh may display a marker after unterminated text.
 
 On color-capable terminals the `warning:` label appears in bold yellow.
 Redirected stderr stays plain by default. Set `NO_COLOR=1` to disable color.

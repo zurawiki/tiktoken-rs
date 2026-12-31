@@ -91,9 +91,19 @@ struct Model {
     context_size: Option<usize>,
 }
 
-fn warn(message: std::fmt::Arguments<'_>) {
-    let yellow = AnsiColor::Yellow.on_default().bold();
-    anstream::eprintln!("tiktoken: {yellow}warning:{yellow:#} {message}");
+fn warn(command: &str, message: std::fmt::Arguments<'_>) {
+    use std::io::Write;
+
+    // A pipeline shares stderr across processes. Format first so that style
+    // changes and interpolated values do not split the line into writes.
+    let mut stderr = anstream::stderr();
+    let style = if stderr.current_choice() == anstream::ColorChoice::Never {
+        Default::default()
+    } else {
+        AnsiColor::Yellow.on_default().bold()
+    };
+    let line = format!("tiktoken {command}: {style}warning:{style:#} {message}\n");
+    let _ = stderr.write_all(line.as_bytes());
 }
 
 fn parse_ids(input: &str) -> Result<Vec<u32>> {
@@ -113,19 +123,24 @@ fn parse_ids(input: &str) -> Result<Vec<u32>> {
 impl Input {
     fn resolve(
         &self,
+        command: &str,
         engine: &impl Engine,
         stdin: impl Read,
     ) -> Result<(&str, impl Codec, String)> {
         let model = self.model.as_deref().unwrap_or_else(|| {
-            warn(format_args!("no model specified, assuming {DEFAULT_MODEL}"));
+            warn(
+                command,
+                format_args!("no model specified, assuming {DEFAULT_MODEL}"),
+            );
             DEFAULT_MODEL
         });
         // Resolve before blocking on a possibly unbounded pipe.
         let codec = engine.codec(model)?;
         if let Some(source) = engine.estimated_from(model) {
-            warn(format_args!(
-                "estimating tokenizer and context window from {source}"
-            ));
+            warn(
+                command,
+                format_args!("estimating tokenizer and context window from {source}"),
+            );
         }
         let input = read_input(self.text.as_deref(), self.file.as_deref(), stdin)?;
         Ok((model, codec, input))
@@ -151,7 +166,7 @@ impl Args {
     fn render(self, engine: &impl Engine, stdin: impl Read) -> Result<String> {
         match self {
             Self::Encode(args) => {
-                let (_, codec, input) = args.resolve(engine, stdin)?;
+                let (_, codec, input) = args.resolve("encode", engine, stdin)?;
                 let ids = codec.encode(&input);
                 match args.output {
                     OutputFormat::Json => Ok(serde_json::to_string(&ids)?),
@@ -168,7 +183,7 @@ impl Args {
                 }
             }
             Self::Decode(args) => {
-                let (_, codec, input) = args.resolve(engine, stdin)?;
+                let (_, codec, input) = args.resolve("decode", engine, stdin)?;
                 let text = codec.decode(&parse_ids(&input)?)?;
                 match args.output {
                     OutputFormat::Plain => Ok(text),
@@ -176,7 +191,7 @@ impl Args {
                 }
             }
             Self::Count(args) => {
-                let (model, codec, input) = args.resolve(engine, stdin)?;
+                let (model, codec, input) = args.resolve("count", engine, stdin)?;
                 let token_count = codec.count(&input);
                 if matches!(args.output, OutputFormat::Plain) {
                     return Ok(token_count.to_string());
