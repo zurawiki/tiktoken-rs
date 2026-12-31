@@ -187,3 +187,23 @@ This guide is based on the **contributing-gen**. [Make your own](https://github.
 With [mise](https://mise.jdx.dev/) and Rust nightly with rustfmt installed,
 run `mise install` and `mise run check`. This runs hk with Arbitre for GitHub
 Actions and rustfmt for Rust. No Git hook installation is required.
+
+## Updating model support
+
+Edit [the catalog](tiktoken-rs/src/catalog/data.rs). Keep matching logic in
+`catalog/mod.rs` and the vendored upstream sources unchanged for data updates.
+
+1. Verify the model ID and **context window** in the [OpenAI model reference](https://developers.openai.com/api/docs/models).
+   Check the encoding in [upstream tiktoken](https://github.com/openai/tiktoken/blob/main/tiktoken/model.py).
+   Cite the source beside new families and identify local extensions.
+2. Add one `release("model-id", O200kBase, 1_050_000)` row for a named model
+   and its dated snapshots. Use the verified encoding and window for that ID.
+   Use `exact` for aliases without snapshot inheritance. A `None` window
+   delegates to the context prefix table and stays unknown if no rule matches.
+3. Change prefix tables only for a documented family rule. Tokenizer and context
+   prefixes are independent. The longest match wins. Check smaller variants and
+   adjacent names so that a new rule cannot silently widen another model's window.
+4. Run `cargo test --all-features`. Catalog tests cover registered names,
+   snapshots, fine-tuned IDs and duplicate keys. Add an explicit regression case
+   when a release changes a family default. CI compares against the pinned upstream
+   model mappings. Run `git submodule update --init` to enable this check locally.
