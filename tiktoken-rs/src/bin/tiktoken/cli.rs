@@ -22,7 +22,12 @@ const DEFAULT_MODEL: &str = "gpt-6.3-astra";
     name = "tiktoken",
     version,
     about = "Count, encode and decode tokens locally and inspect model context windows",
+    override_usage = "tiktoken <COMMAND>\n       tiktoken [COUNT OPTIONS] [-- FILE]",
     after_help = "\
+Piped or redirected input and leading count options imply 'count'.
+Use 'tiktoken count FILE' or 'tiktoken -- FILE' for a file.
+Run 'tiktoken count --help' for count options.
+
 Examples:
   echo 'Hello world' | tiktoken -m gpt2
   printf 'hello world' | tiktoken count
@@ -308,8 +313,8 @@ fn read_input(text: Option<&str>, file: Option<&Path>, stdin: impl Read) -> Resu
     if let Some(text) = text {
         return Ok(text.to_owned());
     }
-    if let Some(path) = file.filter(|p| *p != Path::new("-")) {
-        return fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()));
+    if let Some(path) = file.filter(|p| p.as_os_str() != "-") {
+        return fs::read_to_string(path).with_context(|| format!("cannot read {path:?}"));
     }
     std::io::read_to_string(stdin).context("cannot read stdin")
 }

@@ -190,9 +190,43 @@ fn usage_errors_exit_two_and_runtime_errors_exit_one() {
 }
 
 #[test]
+fn only_a_literal_dash_reads_stdin() {
+    assert_eq!(
+        success(&["count", "-m", "gpt2", "--", "-"], b"hello"),
+        "1\n"
+    );
+    for path in ["-/", "-/."] {
+        let output = run(&["count", "-m", "gpt2", "--", path], b"hello");
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        assert!(output.stdout.is_empty());
+        assert!(
+            String::from_utf8(output.stderr)
+                .unwrap()
+                .contains("cannot read")
+        );
+    }
+}
+
+#[test]
+fn file_errors_escape_control_characters() {
+    let output = run(&["count", "-m", "gpt2", "missing\nsecond line"], b"");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let error = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(error.lines().count(), 1);
+    assert!(
+        error.contains(r#"cannot read "missing\nsecond line""#),
+        "{error}"
+    );
+}
+
+#[test]
 fn help_and_version_do_not_require_input() {
     assert!(success(&["count", "--help"], b"").contains("gpt-6.3-astra"));
-    assert!(success(&["--help"], b"").contains("tiktoken count"));
+    let help = success(&["--help"], b"");
+    assert!(help.contains("tiktoken [COUNT OPTIONS] [-- FILE]"));
+    assert!(help.contains("imply 'count'"));
+    assert!(help.contains("tiktoken count --help"));
     assert_eq!(
         success(&["--version"], b""),
         format!("tiktoken {}\n", env!("CARGO_PKG_VERSION"))
