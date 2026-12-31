@@ -107,6 +107,24 @@ impl CoreBPE {
         })
     }
 
+    /// Return stable token IDs and possible completions of the remaining text.
+    ///
+    /// # Panics
+    ///
+    /// Panics on encoding errors. Use [`Self::try_encode_unstable`] to handle them.
+    #[deprecated(
+        since = "0.12.2",
+        note = "use try_encode_unstable and handle the Result"
+    )]
+    pub fn _encode_unstable_native(
+        &self,
+        text: &str,
+        allowed_special: &HashSet<&str>,
+    ) -> (Vec<Rank>, HashSet<Vec<Rank>>) {
+        self.try_encode_unstable(text, allowed_special)
+            .expect("unstable encoding failed")
+    }
+
     // ====================
     // Generic encoding
     // ====================
