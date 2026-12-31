@@ -1,6 +1,7 @@
 //! Shared model lookup for the library and model catalog consumers.
 
 mod data;
+mod estimate;
 
 use std::{collections::HashMap, sync::LazyLock};
 
@@ -50,6 +51,13 @@ fn registered(name: &str) -> Option<&'static Model> {
     if let Some(model) = BY_NAME.get(name) {
         return Some(model);
     }
+    BY_NAME
+        .get(snapshot_base(name)?)
+        .copied()
+        .filter(|model| model.snapshots)
+}
+
+fn snapshot_base(name: &str) -> Option<&str> {
     let (base, date) = name.split_at_checked(name.len().checked_sub(11)?)?;
     if !date.bytes().enumerate().all(|(i, b)| match i {
         0 | 5 | 8 => b == b'-',
@@ -57,7 +65,7 @@ fn registered(name: &str) -> Option<&'static Model> {
     }) {
         return None;
     }
-    BY_NAME.get(base).copied().filter(|model| model.snapshots)
+    Some(base)
 }
 
 fn longest_prefix<T: Copy>(name: &str, rules: &[(&str, T)]) -> Option<T> {
@@ -68,18 +76,30 @@ fn longest_prefix<T: Copy>(name: &str, rules: &[(&str, T)]) -> Option<T> {
         .map(|(_, value)| *value)
 }
 
+pub(crate) fn estimated_from(name: &str) -> Option<&'static str> {
+    let name = base_name(name);
+    if registered(name).is_some() {
+        return None;
+    }
+    estimate::previous(name).map(|model| model.name)
+}
+
 pub(crate) fn tokenizer(name: &str) -> Option<Tokenizer> {
     let name = base_name(name);
     registered(name)
+        .or_else(|| estimate::previous(name))
         .map(|model| model.tokenizer)
         .or_else(|| longest_prefix(name, TOKENIZER_PREFIXES))
 }
 
 pub(crate) fn context(name: &str) -> Option<usize> {
     let name = base_name(name);
-    registered(name)
-        .and_then(|model| model.context)
-        .or_else(|| longest_prefix(name, CONTEXT_PREFIXES))
+    if let Some(model) = registered(name).or_else(|| estimate::previous(name)) {
+        return model
+            .context
+            .or_else(|| longest_prefix(model.name, CONTEXT_PREFIXES));
+    }
+    longest_prefix(name, CONTEXT_PREFIXES)
 }
 
 #[cfg(test)]
