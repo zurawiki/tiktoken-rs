@@ -19,6 +19,40 @@ Supported OpenAI models include GPT-5.4, GPT-5, GPT-4.1, GPT-4o, o1, o3, o4-mini
 > **Scope:** This crate is focused on OpenAI tokenizers (tiktoken). For non-OpenAI models
 > (Llama, Gemini, Mistral, etc.), use the [HuggingFace `tokenizers`](https://crates.io/crates/tokenizers) crate.
 
+## Command line
+
+The optional `cli` feature builds the `tiktoken` executable. From the repository root, run
+`cargo install --path tiktoken-rs --features cli`. For a published version with this
+feature, use `cargo install tiktoken-rs --features cli`.
+
+```sh
+printf 'hello world' | tiktoken count
+# 2
+tiktoken count --text 'hello world'
+tiktoken count -m gpt-4o -o json prompt.txt
+tiktoken count -- -filename
+tiktoken get models
+tiktoken get models -o wide
+tiktoken get models -o json
+```
+
+`count` reads one UTF-8 file, standard input (no file or `-`), or literal text
+(`-t` / `--text`). It reads the entire input into memory, preserves whitespace,
+and counts special-token spellings as ordinary text. It defaults to `gpt-4.1`.
+Use `-m` / `--model` to choose a different model or snapshot.
+
+The default output is a single decimal count. With `-o json`, the command returns
+`model`, `token_count`, `context_size`, `remaining_tokens`, and `usage_percentage`.
+Remaining capacity excludes chat framing and bottoms out at zero. Usage can
+exceed 100%. Unknown context sizes and their derived fields are `null`.
+
+`get models` lists registered names and aliases in sorted order. Dated snapshots
+recognized only by prefix are omitted. Use `-o wide` for a tab-separated table
+or `-o json` for an array of objects with `name` and `context_size`.
+
+Diagnostics go to standard error. Exit codes are 0 for success, 1 for input,
+output or model errors, and 2 for invalid command syntax.
+
 # Examples
 
 For full working examples for all supported features, see the [examples](https://github.com/zurawiki/tiktoken-rs/tree/main/tiktoken-rs/examples) directory in the repository.

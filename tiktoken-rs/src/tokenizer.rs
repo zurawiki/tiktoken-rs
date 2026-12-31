@@ -116,6 +116,12 @@ static MODEL_TO_TOKENIZER_MAP: LazyLock<HashMap<&'static str, Tokenizer>> = Lazy
     map
 });
 
+/// Iterate over registered model names and aliases without initializing any tokenizer.
+/// Models recognized only by prefix (such as dated snapshots) are omitted.
+pub fn model_names() -> impl Iterator<Item = &'static str> {
+    MODEL_TO_TOKENIZER.iter().map(|&(name, _)| name)
+}
+
 /// Returns the tokenizer type used by a model.
 ///
 /// This function retrieves the corresponding tokenizer enum variant for the given model name. It first looks

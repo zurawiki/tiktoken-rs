@@ -1,0 +1,113 @@
+#![cfg(feature = "cli")]
+
+use std::io::Write;
+use std::process::{Command, Output, Stdio};
+
+use serde_json::Value;
+
+fn run(args: &[&str], input: &[u8]) -> Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_tiktoken"))
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(input).unwrap();
+    child.wait_with_output().unwrap()
+}
+
+fn success(args: &[&str], input: &[u8]) -> String {
+    let output = run(args, input);
+    assert!(output.status.success(), "{output:?}");
+    assert!(output.stderr.is_empty(), "{output:?}");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn stdin_and_literal_preserve_whitespace_unicode_and_special_spellings() {
+    let text = "  世界 👋\r\n<|endoftext|>\n";
+    let expected = tiktoken_rs::bpe_for_model("gpt-4.1")
+        .unwrap()
+        .encode_ordinary(text)
+        .len();
+    let expected = format!("{expected}\n");
+    assert_eq!(success(&["count"], text.as_bytes()), expected);
+    assert_eq!(success(&["count", "-"], text.as_bytes()), expected);
+    assert_eq!(success(&["count", "-t", text], b""), expected);
+    assert_eq!(success(&["count"], b""), "0\n");
+}
+
+#[test]
+fn file_input_and_json_use_selected_model() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml");
+    let bytes = std::fs::read(path).unwrap();
+    let file = success(&["count", "-m", "gpt-4", "-o", "json", "--", path], b"");
+    assert_eq!(
+        file,
+        success(&["count", "--model=gpt-4", "--output=json"], &bytes)
+    );
+    let record: Value = serde_json::from_str(&file).unwrap();
+    assert_eq!(record["model"], "gpt-4");
+    assert_eq!(record["context_size"], 8192);
+    let count = record["token_count"].as_u64().unwrap();
+    assert!(count > 0);
+    assert_eq!(record["remaining_tokens"], 8192 - count);
+}
+
+#[test]
+fn unavailable_context_is_null() {
+    let output = success(&["count", "-m", "gpt2", "-o", "json", "--text=hello"], b"");
+    assert_eq!(
+        serde_json::from_str::<Value>(&output).unwrap(),
+        serde_json::json!({
+            "model": "gpt2", "token_count": 1, "context_size": null,
+            "remaining_tokens": null, "usage_percentage": null
+        })
+    );
+}
+
+#[test]
+fn model_catalog_has_consistent_names_and_context() {
+    let names = success(&["get", "models"], b"");
+    let json = success(&["get", "models", "-o", "json"], b"");
+    let rows: Vec<Value> = serde_json::from_str(&json).unwrap();
+    assert!(
+        names
+            .lines()
+            .eq(rows.iter().map(|row| row["name"].as_str().unwrap()))
+    );
+    assert!(
+        names
+            .lines()
+            .all(|name| tiktoken_rs::tokenizer::get_tokenizer(name).is_some())
+    );
+    let table = success(&["get", "models", "-o", "wide"], b"");
+    assert!(table.starts_with("MODEL\tCONTEXT\n"));
+    assert!(table.contains("\ngpt-4\t8192\n"));
+}
+
+#[test]
+fn usage_errors_exit_two_and_runtime_errors_exit_one() {
+    for (args, input, status) in [
+        (&["count", "-t", "abc", "file"][..], &[][..], 2),
+        (&["count", "-o", "invalid"], &[], 2),
+        (&["count", "-m", "unknown-model"], &[], 1),
+        (&["count", "no-such-dir/tiktoken-missing-input"], &[], 1),
+        (&["count"], &[0xff], 1),
+    ] {
+        let output = run(args, input);
+        assert_eq!(output.status.code(), Some(status), "{output:?}");
+        assert!(output.stdout.is_empty());
+        assert!(!output.stderr.is_empty());
+    }
+}
+
+#[test]
+fn help_and_version_do_not_require_input() {
+    assert!(success(&["--help"], b"").contains("tiktoken count"));
+    assert_eq!(
+        success(&["--version"], b""),
+        format!("tiktoken {}\n", env!("CARGO_PKG_VERSION"))
+    );
+}
