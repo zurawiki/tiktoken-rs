@@ -1,0 +1,6 @@
+## Rust
+
+`let n = 42;`
+
+Hello, 世界! 👋  مرحبا
+<|endoftext|>
