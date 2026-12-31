@@ -165,7 +165,7 @@ println!("Remaining context: {}", remaining_context);
 # }
 ```
 
-`tiktoken` supports these encodings used by OpenAI models:
+The following models share the encodings bundled with `tiktoken-rs`.
 
 | Encoding name           | Example models                                                                           |
 | ----------------------- | ---------------------------------------------------------------------------------------- |
