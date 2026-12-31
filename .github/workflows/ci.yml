@@ -49,12 +49,9 @@ jobs:
 
             - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
 
-            - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
-              env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
             - run: cargo test
-            - run: just build test
+            - run: cargo build
+            - run: cargo test --all-features
 
     lint:
         runs-on: ubuntu-latest
@@ -69,11 +66,8 @@ jobs:
 
             - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
 
-            - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
-              env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-            - run: just lint
+            - run: cargo +nightly fmt --all -- --check
+            - run: cargo +nightly clippy --all-features --all-targets -- -D warnings --allow deprecated
 
     should-publish:
         name: Check crates.io for the current version
