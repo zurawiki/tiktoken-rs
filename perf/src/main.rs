@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 use std::hint::black_box;
+#[cfg(not(feature = "dhat"))]
 use std::time::Instant;
 use tiktoken_rs::{
     ChatCompletionRequestMessage, CoreBPE, cl100k_base, num_tokens_from_messages, o200k_base,
@@ -7,6 +8,7 @@ use tiktoken_rs::{
 
 const MIXED: &str = include_str!("../fixtures/mixed.txt");
 
+#[cfg(not(feature = "dhat"))]
 fn sample<T>(mut run: impl FnMut() -> T) -> (T, Value) {
     let mut times = [0; 9];
     for elapsed in &mut times {
@@ -100,4 +102,30 @@ fn main() {
     assert_eq!(count, expected);
     results["lib/o200k_base/chat"] = metrics;
     println!("{results:#}");
+}
+
+#[cfg(feature = "dhat")]
+#[global_allocator]
+static ALLOC: dhat::Alloc = dhat::Alloc;
+
+#[cfg(feature = "dhat")]
+fn sample<T>(mut run: impl FnMut() -> T) -> (T, Value) {
+    // The process is single-threaded. Only allocations made by this call
+    // enter this profile. Capture live output before returning to the caller.
+    let profiler = dhat::Profiler::builder()
+        .testing()
+        .trim_backtraces(Some(0))
+        .build();
+    let output = black_box(run());
+    let stats = dhat::HeapStats::get();
+    drop(profiler);
+    (
+        output,
+        json!({
+            "allocations": stats.total_blocks,
+            "allocated_bytes": stats.total_bytes,
+            "peak_heap_bytes": stats.max_bytes,
+            "live_bytes": stats.curr_bytes,
+        }),
+    )
 }
