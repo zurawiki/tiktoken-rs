@@ -16,8 +16,8 @@ This library is built on top of the `tiktoken` library and includes some additio
 
 Supported OpenAI models include GPT-6.3 Astra, GPT-6 Luna, GPT-5.6 Sol, GPT-5.4, GPT-5, GPT-4.1, GPT-4o, o1, o3, o4-mini, and gpt-oss models.
 
-> **Scope:** This crate is focused on OpenAI tokenizers (tiktoken). For non-OpenAI models
-> (Llama, Gemini, Mistral, etc.), use the [HuggingFace `tokenizers`](https://crates.io/crates/tokenizers) crate.
+This crate supports OpenAI encodings and selected third-party models that share
+them. For other vocabularies such as Llama’s, see [Hugging Face `tokenizers`](https://crates.io/crates/tokenizers).
 
 # Examples
 
@@ -165,16 +165,21 @@ println!("Remaining context: {}", remaining_context);
 # }
 ```
 
-`tiktoken` supports these encodings used by OpenAI models:
+The following models share the encodings bundled with `tiktoken-rs`.
 
-| Encoding name           | OpenAI models                                                                            |
+| Encoding name           | Example models                                                                           |
 | ----------------------- | ---------------------------------------------------------------------------------------- |
-| `o200k_harmony`         | `gpt-oss-20b`, `gpt-oss-120b`                                                            |
+| `o200k_harmony`         | `gpt-oss-20b`, `gpt-oss-120b`, `gpt-oss-safeguard-20b`, `gpt-oss-safeguard-120b`         |
 | `o200k_base`            | GPT-6 and GPT-5 series, `o1`/`o3`/`o4` series, `gpt-4o`, `gpt-4.5`, `gpt-4.1`, `codex-*` |
 | `cl100k_base`           | `gpt-4`, `gpt-3.5-turbo`, `text-embedding-ada-002`, `text-embedding-3-*`                 |
 | `p50k_base`             | Code models, `text-davinci-002`, `text-davinci-003`                                      |
 | `p50k_edit`             | Edit models like `text-davinci-edit-001`, `code-davinci-edit-001`                        |
-| `r50k_base` (or `gpt2`) | GPT-3 models like `davinci`                                                              |
+| `r50k_base` (or `gpt2`) | GPT-3 models like `davinci`, EleutherAI GPT-Neo                                          |
+
+Use the exact, case-sensitive checkpoint ID from [`tokenizer::model_names`],
+such as `openai/gpt-oss-20b`, `microsoft/DialoGPT-medium` or
+`roneneldan/TinyStories-33M`. Token counts cover the supplied text. Apply
+any model-specific chat template before counting formatted conversations.
 
 ### Context sizes
 
@@ -209,7 +214,7 @@ text only. For embeddings and text-to-speech, the limit is the text input cap.
 | `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5.4-mini`, `gpt-5.4-nano`                      | 400,000        |
 | `o1`, `o3`, `o3-mini`, `o3-pro`, `o4-mini`                                               | 200,000        |
 | `codex-mini`                                                                             | 200,000        |
-| `gpt-oss`                                                                                | 131,072        |
+| GPT-OSS and GPT-OSS Safeguard                                                            | 131,072        |
 | `gpt-4o`, `gpt-4o-mini`                                                                  | 128,000        |
 | `o1-mini`, `gpt-5.3-codex-spark`                                                         | 128,000        |
 | `gpt-5-chat-latest`, `gpt-5.1-chat-latest`, `gpt-5.2-chat-latest`, `gpt-5.3-chat-latest` | 128,000        |
@@ -218,7 +223,9 @@ text only. For embeddings and text-to-speech, the limit is the text input cap.
 | `gpt-4o-mini-realtime-preview`, `gpt-4o-transcribe`                                      | 16,000         |
 | `gpt-4`, `text-embedding-3-small`, `text-embedding-3-large`                              | 8,192          |
 | `gpt-3.5-turbo-0301`, `gpt-3.5-turbo-0613`                                               | 4,096          |
+| EleutherAI GPT-Neo, Cerebras-GPT, TinyStories and TinyStories-Instruct                   | 2,048          |
 | `gpt-4o-mini-tts`                                                                        | 2,000          |
+| GPT-2, DistilGPT2, DialoGPT and `sshleifer/tiny-gpt2`                                    | 1,024          |
 
 See the [examples](https://github.com/zurawiki/tiktoken-rs/tree/main/tiktoken-rs/examples) in the repo for use cases. For more context on the different tokenizers, see the [OpenAI Cookbook](https://github.com/openai/openai-cookbook/blob/66b988407d8d13cad5060a881dc8c892141f2d5c/examples/How_to_count_tokens_with_tiktoken.ipynb)
 

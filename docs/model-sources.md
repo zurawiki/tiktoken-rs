@@ -37,3 +37,35 @@ Older GPT-3 and Codex fallback values are retained for compatibility where
 the current OpenAI reference no longer documents a window. Some legacy
 encodings have no known context limit. Those return `None`. A successful
 encoding lookup does not certify a context limit.
+
+## Open-weight models
+
+- The published `tokenizer.json` files for [Safeguard 20B](https://huggingface.co/openai/gpt-oss-safeguard-20b/tree/8a11e17b25c973a24099d4016bf2e17dd7ec1574)
+  and [Safeguard 120B](https://huggingface.co/openai/gpt-oss-safeguard-120b/tree/3c7391182603991a904031244e7822488c67796d)
+  have the same SHA-256 as [GPT-OSS 20B](https://huggingface.co/openai/gpt-oss-20b/tree/6cee5e81ee83917806bbde320786a8fb61efebee).
+  Both configs set `max_position_embeddings` to 131,072.
+- EleutherAI GPT-Neo [125M](https://huggingface.co/EleutherAI/gpt-neo-125m/tree/21def0189f5705e2521767faed922f1f15e7d7db),
+  [1.3B](https://huggingface.co/EleutherAI/gpt-neo-1.3B/tree/dbe59a7f4a88d01d1ba9798d78dbe3fe038792c8)
+  and [2.7B](https://huggingface.co/EleutherAI/gpt-neo-2.7B/tree/e24fa291132763e59f4a5422741b424fb5d59056)
+  have 2,048 positions. Their parsed vocabularies and ordered merges match
+  `assets/encoder.json` and `assets/vocab.bpe` in the crate. These exact IDs
+  are local additions. Check added tokens and whitespace handling before
+  extending the mapping to other models.
+
+The four GPT-OSS checkpoints also accept the full `openai/` IDs.
+[`openai/gpt-oss-120b`](https://huggingface.co/openai/gpt-oss-120b/tree/b5c939de8f754692c1647ca79fbf85e8c1e70f8a) shares the tokenizer digest and 131,072-position limit.
+
+The following families use the GPT-2 vocabulary, ordered merges and
+`<|endoftext|>` ID 50256. Check the model config for position limits.
+The links pin representative publisher files for each family.
+
+- 1,024 positions — [`openai-community/gpt2`](https://huggingface.co/openai-community/gpt2/tree/607a30d783dfa663caf39e06633721c8d4cfcd7e),
+  [`distilbert/distilgpt2`](https://huggingface.co/distilbert/distilgpt2/tree/2290a62682d06624634c1f46a6ad5be0f47f38aa),
+  [`microsoft/DialoGPT-medium`](https://huggingface.co/microsoft/DialoGPT-medium/tree/7b40bb0f92c45fefa957d088000d8648e5c7fa33) and
+  [`sshleifer/tiny-gpt2`](https://huggingface.co/sshleifer/tiny-gpt2/tree/5f91d94bd9cd7190a9f3216ff93cd1dd95f2c7be). DialoGPT’s chat template appends an end-of-text
+  token to each message. The library does not apply that template.
+- 2,048 positions — [`cerebras-archive/Cerebras-GPT-13B`](https://huggingface.co/cerebras-archive/Cerebras-GPT-13B/tree/a275d306d1931dfc06486d54e3f48746b08dfcdd)
+  and [`roneneldan/TinyStories-33M`](https://huggingface.co/roneneldan/TinyStories-33M/tree/2ad0a164221b7c4d21cac7c46aec74f6f98dbfc8).
+  All 14 TinyStories checkpoints share GPT-Neo 125M’s `tokenizer.json`.
+  The one-layer instruction checkpoint uses the publisher spelling
+  [`roneneldan/TinyStories-Instuct-1Layer-21M`](https://huggingface.co/roneneldan/TinyStories-Instuct-1Layer-21M/tree/1132ffe264bcb45bd0cb86c370f41e7442fdcef1).
