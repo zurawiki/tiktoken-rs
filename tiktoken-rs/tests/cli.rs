@@ -91,6 +91,14 @@ fn file_input_and_json_use_selected_model() {
         file,
         success(&["count", "--model=gpt-4", "--output=json"], &bytes)
     );
+    assert_eq!(
+        file,
+        success(&["--output=json", "--model=gpt-4", "--", path], b"ignored")
+    );
+    assert_eq!(
+        with_default(&["--", path], b"ignored"),
+        with_default(&["count"], &bytes)
+    );
     let record: Value = serde_json::from_str(&file).unwrap();
     assert_eq!(record["model"], "gpt-4");
     assert_eq!(record["context_size"], 8192);
