@@ -154,6 +154,19 @@ Documentation lives in README.md and in the source code. Code documentation is h
 
 <https://doc.rust-lang.org/rustdoc/what-is-rustdoc.html>
 
+## Publishing tiktoken-rs
+
+Before the first automated release, a maintainer should complete these steps.
+
+1. Create the [GitHub environment](https://github.com/zurawiki/tiktoken-rs/settings/environments) named `crates-io`. Restrict deployments to the `main` branch and add required reviewers if desired.
+2. In the [tiktoken-rs settings](https://crates.io/crates/tiktoken-rs/settings), add a GitHub trusted publisher for `zurawiki/tiktoken-rs` with workflow filename `ci.yml` and environment `crates-io`. The publish job runs in `ci.yml`. Only the GitHub release runs in `release.yml`.
+3. Remove the old `CARGO_REGISTRY_TOKEN` GitHub secret and revoke its dedicated token on crates.io.
+
+To release, bump the version in `tiktoken-rs/Cargo.toml` and merge to `main`.
+For an unpublished version, CI runs a Cargo publish dry run and waits for tests
+and lint to pass. The publish job uses a temporary crates.io token. After it
+succeeds, GitHub creates the `v<version>` tag and release at the tested commit.
+
 ## Styleguides
 
 Use `just fix` to format code and address and any lint issues before uploading your changes.
@@ -168,3 +181,9 @@ Commit messages should follow "The Seven Rules of a great Git commit message" li
 ## Attribution
 
 This guide is based on the **contributing-gen**. [Make your own](https://github.com/bttger/contributing-gen)!
+
+## Local workflow checks
+
+With [mise](https://mise.jdx.dev/) and Rust nightly with rustfmt installed,
+run `mise install` and `mise run check`. This runs hk with Arbitre for GitHub
+Actions and rustfmt for Rust. No Git hook installation is required.

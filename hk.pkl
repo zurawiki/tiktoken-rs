@@ -1,0 +1,12 @@
+amends "package://github.com/jdx/hk/releases/download/v2.12.0/hk@2.12.0#/Config.pkl"
+
+steps {
+    ["arbitre"] {
+        glob = ".github/workflows/*.yml"
+        check = "arbitre"
+    }
+    ["rustfmt"] {
+        glob = "tiktoken-rs/**/*.rs"
+        check = "cargo +nightly fmt --all -- --check"
+    }
+}
