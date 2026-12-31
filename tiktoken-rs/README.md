@@ -131,6 +131,11 @@ println!("Remaining context: {}", remaining_context);
 
 Enable the `async-openai` feature in your `Cargo.toml` file.
 
+The counting and budget helpers support text-only messages. Images, audio, and
+files, including assistant audio references, return an error because BPE text
+encoding cannot account for their token usage. Message framing and tool-call
+overhead are estimates; tool definitions are not included in the count.
+
 ```rust
 # #[cfg(feature = "async-openai")]
 # {
