@@ -3,9 +3,6 @@
 This describes the optional `cli` feature of `tiktoken-rs`. The last section
 is a proposal for review. All earlier sections describe the current draft.
 
-The stdin workflow and JSON fields build on [Kyle Rader’s original CLI
-proposal](https://github.com/zurawiki/tiktoken-rs/pull/115).
-
 ## Commands and defaults
 
 ```text
