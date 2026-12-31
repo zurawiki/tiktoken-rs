@@ -6,47 +6,17 @@ on:
             publish-tag:
                 required: true
                 type: string
-        secrets:
-            CARGO_REGISTRY_TOKEN:
-                required: true
-
-permissions:
-    contents: write
-
-env:
-    RUST_BACKTRACE: 1
-    CARGO_TERM_COLOR: always
 
 jobs:
     create-release:
-        name: Create release
+        name: Create GitHub release
         runs-on: ubuntu-latest
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        permissions:
+            contents: write
         steps:
-            - name: Checkout
-              uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-              with:
-                  persist-credentials: true
-                  submodules: recursive
-
-            - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
-
-            - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
-
-            # - name: Check semver
-            #   uses: obi1kenobi/cargo-semver-checks-action@v1
-
-            - name: Publish
-              run: cargo publish -p tiktoken-rs
+            - name: Tag the published commit and create the release
               env:
-                  CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-
-            - name: Tag the version
-              run: |
-                  git tag "${{ inputs.publish-tag }}"
-                  git push origin "${{ inputs.publish-tag }}"
-            - name: Create github release
-              run: gh release create "$PUBLISH_TAG" --generate-notes --target main
-              env:
-                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-                  PUBLISH_TAG: ${{ inputs.publish-tag }}
+                  GH_TOKEN: ${{ github.token }}
+                  TAG: ${{ inputs.publish-tag }}
+              run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes
