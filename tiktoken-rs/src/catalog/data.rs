@@ -6,6 +6,17 @@ use crate::tokenizer::Tokenizer::{self, *};
 // Named releases and aliases, including those from vendor/tiktoken/tiktoken/model.py.
 // A missing context uses the context rules below, independently of the tokenizer.
 pub(super) const MODELS: &[Model] = &[
+    // https://developers.openai.com/api/docs/models and /api/docs/tokenizer
+    // Local additions until upstream tiktoken lists GPT-6.
+    release("gpt-6.3-astra", O200kBase, 1_050_000),
+    release("gpt-6.2-astra", O200kBase, 1_050_000),
+    release("gpt-6.2-sol", O200kBase, 1_050_000),
+    release("gpt-6.1-sol", O200kBase, 1_050_000),
+    release("gpt-6.1-terra", O200kBase, 1_050_000),
+    release("gpt-6-astra", O200kBase, 1_050_000),
+    release("gpt-6-sol", O200kBase, 1_050_000),
+    release("gpt-6-luna", O200kBase, 1_050_000),
+    exact("gpt-6", O200kBase, None),
     // reasoning
     exact("o1", O200kBase, None),
     exact("o3", O200kBase, None),
@@ -89,7 +100,9 @@ pub(super) const TOKENIZER_PREFIXES: &[(&str, Tokenizer)] = &[
     ("gpt-3.5-turbo-", Cl100kBase), // e.g, gpt-3.5-turbo-0301, -0401, etc.
     ("gpt-35-turbo-", Cl100kBase),  // Azure deployment name
     ("gpt-oss-", O200kHarmony),
-    // Local extension
+    // Local extensions
+    ("gpt-6-", O200kBase),
+    ("gpt-6.", O200kBase),
     ("codex-mini", O200kBase),
 ];
 
