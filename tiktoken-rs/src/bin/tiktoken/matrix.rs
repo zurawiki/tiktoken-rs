@@ -1,6 +1,10 @@
 //! Cross the real parser with each model in one process so BPEs stay cached.
 
-use super::{cli::Args, engine::Tiktoken, normalize_args};
+use super::{
+    cli::Args,
+    engine::{Engine, Tiktoken},
+    normalize_args,
+};
 use clap::Parser;
 use std::ffi::OsString;
 
@@ -21,7 +25,7 @@ fn interactive_invocation_keeps_root_help() {
 }
 
 // Keep each option next to its value while varying the order of the blocks.
-fn permutations(model: &str, input: &str, format: &str) -> Vec<Vec<OsString>> {
+fn permutations(selector: (&str, &str, &str), input: &str, format: &str) -> Vec<Vec<OsString>> {
     let mut cases = Vec::new();
     let mut sources = forms("-t", "--text", input).to_vec();
     sources.push(vec!["-".into()]);
@@ -29,7 +33,7 @@ fn permutations(model: &str, input: &str, format: &str) -> Vec<Vec<OsString>> {
     if format == "plain" {
         outputs.push(vec![]);
     }
-    for selector in forms("-m", "--model", model) {
+    for selector in forms(selector.0, selector.1, selector.2) {
         let selector = selector.as_slice();
         for output in &outputs {
             let output = output.as_slice();
@@ -63,7 +67,17 @@ fn permutations(model: &str, input: &str, format: &str) -> Vec<Vec<OsString>> {
 fn all_models() {
     // The ASCII digit 0 is token 15 in every bundled vocabulary.
     let mut checked = 0;
-    for model in tiktoken_rs::tokenizer::model_names() {
+    let models = Tiktoken.models().map(|name| ("-m", "--model", name));
+    let encodings = Tiktoken.encodings().map(|name| ("-e", "--encoding", name));
+    for selector in models.chain(encodings) {
+        let (model, encoding) = if selector.0 == "-m" {
+            (
+                Some(selector.2),
+                Tiktoken.encoding_for_model(selector.2).unwrap(),
+            )
+        } else {
+            (None, selector.2)
+        };
         for (verb, input, plain, json) in [
             ("count", "0", "1\n", ""),
             ("", "0", "1\n", ""),
@@ -72,7 +86,7 @@ fn all_models() {
             ("decode", "[15]", "0", "\"0\"\n"),
         ] {
             for (format, expected) in [("plain", plain), ("json", json)] {
-                for flags in permutations(model, input, format) {
+                for flags in permutations(selector, input, format) {
                     let mut argv = vec![OsString::from("tiktoken")];
                     if !verb.is_empty() {
                         argv.push(verb.into());
@@ -82,10 +96,11 @@ fn all_models() {
                     let result = args.run(&Tiktoken, input.as_bytes()).unwrap();
                     if matches!(verb, "" | "count") && format == "json" {
                         let row: serde_json::Value = serde_json::from_str(&result).unwrap();
-                        assert_eq!(row["model"], model);
+                        assert_eq!(row["model"].as_str(), model);
+                        assert_eq!(row["encoding"], encoding);
                         assert_eq!(row["token_count"], 1);
                     } else {
-                        assert_eq!(result, expected, "{model} {verb}");
+                        assert_eq!(result, expected, "{selector:?} {verb}");
                     }
                     checked += 1;
                 }

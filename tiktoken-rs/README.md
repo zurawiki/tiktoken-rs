@@ -36,6 +36,8 @@ tiktoken encode -m gpt2 -t 'hello world' -o json
 tiktoken decode -m gpt2 -t '31373 995'
 # hello world
 tiktoken encode -m gpt-4o prompt.txt | tiktoken decode -m gpt-4o | cmp prompt.txt -
+tiktoken encode -e o200k_base prompt.txt | tiktoken decode -e o200k_base
+tiktoken get encodings
 tiktoken get models
 tiktoken get models -o wide
 tiktoken get models -o json
@@ -46,24 +48,26 @@ You can also omit `count` before its options, as in `echo 'Hello world' | tiktok
 `count` reads one UTF-8 file, standard input (no file or `-`), or literal text
 (`-t` / `--text`). It reads the entire input into memory, preserves whitespace,
 and counts special-token spellings as ordinary text. It defaults to `gpt-6.3-astra` (`o200k_base`).
-If you omit the model, the command names the assumed model on stderr.
-For reproducible scripts, select a registered model with `-m` / `--model`.
+Choose a model with `-m` / `--model` or an encoding with `-e` / `--encoding`
+(alias `--tokenizer`). Supplying both is a usage error. If you omit both,
+the command names the assumed model and encoding on stderr. Selecting
+an encoding directly leaves the model and context fields `null` in count JSON.
 If the library estimates an unlisted GPT version from an earlier release,
 the CLI names that release on stderr.
 
 The default output is a single decimal count. With `-o json`, the command returns
-`model`, `token_count`, `context_size`, `remaining_tokens`, and `usage_percentage`.
+`model`, `encoding`, `token_count`, `context_size`, `remaining_tokens`, and `usage_percentage`.
 Remaining capacity excludes chat framing and bottoms out at zero. Usage can
 exceed 100%. Unknown context sizes and their derived fields are `null`.
 
 `encode` prints space-separated token IDs or a JSON array with `-o json`.
 `decode` accepts either format and writes the original UTF-8 text without
-adding a newline. Use the same model on both sides. IDs alone cannot
+adding a newline. Use the same encoding on both sides. IDs alone cannot
 identify the vocabulary. For a JSON string, use `decode -o json`.
 
 `get models` lists registered names and aliases in sorted order. Dated snapshots
 recognized only by prefix are omitted. Use `-o wide` for a tab-separated table
-or `-o json` for an array of objects with `name` and `context_size`.
+or `-o json` for an array of objects with `name`, `encoding` and `context_size`.
 
 Diagnostics go to standard error. Exit codes are 0 for success, 1 for input,
 output or model errors, and 2 for invalid command syntax.

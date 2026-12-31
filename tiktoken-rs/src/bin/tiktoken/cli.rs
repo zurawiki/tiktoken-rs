@@ -28,6 +28,7 @@ Examples:
   tiktoken count -m gpt-4o -o json prompt.txt
   tiktoken count --text 'hello world'
   tiktoken encode -m gpt-4o prompt.txt | tiktoken decode -m gpt-4o
+  tiktoken get encodings
   tiktoken get models -o wide"
 )]
 pub enum Args {
@@ -46,6 +47,9 @@ pub enum Args {
 pub struct Input {
     #[arg(short, long, help = format!("Model name or snapshot (default: {DEFAULT_MODEL}, warns on stderr)"))]
     model: Option<String>,
+    /// Select an encoding directly instead of a model (see `get encodings`)
+    #[arg(short, long, visible_alias = "tokenizer", conflicts_with = "model")]
+    encoding: Option<String>,
     /// Output format
     #[arg(short, long, value_enum, default_value = "plain")]
     output: OutputFormat,
@@ -58,12 +62,23 @@ pub struct Input {
 
 #[derive(Subcommand)]
 pub enum Resource {
+    /// List available tokenizer encodings
+    Encodings {
+        #[arg(short, long, value_enum, default_value = "name")]
+        output: EncodingOutput,
+    },
     /// List registered names and aliases, excluding prefix-only matches
     Models {
         /// Output format
         #[arg(short, long, value_enum, default_value = "name")]
         output: ModelOutput,
     },
+}
+
+#[derive(Clone, ValueEnum)]
+pub enum EncodingOutput {
+    Name,
+    Json,
 }
 
 #[derive(Clone, ValueEnum)]
@@ -81,7 +96,8 @@ pub enum ModelOutput {
 
 #[derive(Serialize)]
 struct Count<'a> {
-    model: &'a str,
+    model: Option<&'a str>,
+    encoding: &'a str,
     token_count: usize,
     context_size: Option<usize>,
     remaining_tokens: Option<usize>,
@@ -91,6 +107,7 @@ struct Count<'a> {
 #[derive(Serialize)]
 struct Model {
     name: &'static str,
+    encoding: &'static str,
     context_size: Option<usize>,
 }
 
@@ -149,30 +166,47 @@ fn parse_ids(input: &str) -> Result<Vec<u32>> {
         .collect()
 }
 
+struct Resolved<'a, C> {
+    model: Option<&'a str>,
+    encoding: &'a str,
+    codec: C,
+    input: String,
+}
+
 impl Input {
     fn resolve(
         &self,
         command: &str,
         engine: &impl Engine,
         stdin: impl Read,
-    ) -> Result<(&str, impl Codec, String)> {
-        let model = self.model.as_deref().unwrap_or_else(|| {
-            warn(
-                command,
-                format_args!("no model specified, assuming {DEFAULT_MODEL}"),
-            );
-            DEFAULT_MODEL
-        });
+    ) -> Result<Resolved<'_, impl Codec>> {
+        let (model, encoding) = if let Some(name) = self.encoding.as_deref() {
+            (None, name)
+        } else {
+            let model = self.model.as_deref().unwrap_or(DEFAULT_MODEL);
+            let encoding = engine.encoding_for_model(model)?;
+            if self.model.is_none() {
+                warn(
+                    command,
+                    format_args!("assuming model {model} and encoding {encoding}"),
+                );
+            } else if let Some(source) = engine.estimated_from(model) {
+                warn(
+                    command,
+                    format_args!("estimating encoding {encoding} and context window from {source}"),
+                );
+            }
+            (Some(model), encoding)
+        };
         // Resolve before blocking on a possibly unbounded pipe.
-        let codec = engine.codec(model)?;
-        if let Some(source) = engine.estimated_from(model) {
-            warn(
-                command,
-                format_args!("estimating tokenizer and context window from {source}"),
-            );
-        }
+        let codec = engine.codec(encoding)?;
         let input = read_input(self.text.as_deref(), self.file.as_deref(), stdin)?;
-        Ok((model, codec, input))
+        Ok(Resolved {
+            model,
+            encoding,
+            codec,
+            input,
+        })
     }
 }
 
@@ -195,7 +229,7 @@ impl Args {
     fn render(self, engine: &impl Engine, stdin: impl Read) -> Result<String> {
         match self {
             Self::Encode(args) => {
-                let (_, codec, input) = args.resolve("encode", engine, stdin)?;
+                let Resolved { codec, input, .. } = args.resolve("encode", engine, stdin)?;
                 let ids = codec.encode(&input);
                 match args.output {
                     OutputFormat::Json => Ok(serde_json::to_string(&ids)?),
@@ -212,7 +246,7 @@ impl Args {
                 }
             }
             Self::Decode(args) => {
-                let (_, codec, input) = args.resolve("decode", engine, stdin)?;
+                let Resolved { codec, input, .. } = args.resolve("decode", engine, stdin)?;
                 let text = codec.decode(&parse_ids(&input)?)?;
                 match args.output {
                     OutputFormat::Plain => Ok(text),
@@ -220,14 +254,20 @@ impl Args {
                 }
             }
             Self::Count(args) => {
-                let (model, codec, input) = args.resolve("count", engine, stdin)?;
+                let Resolved {
+                    model,
+                    encoding,
+                    codec,
+                    input,
+                } = args.resolve("count", engine, stdin)?;
                 let token_count = codec.count(&input);
                 if matches!(args.output, OutputFormat::Plain) {
                     return Ok(token_count.to_string());
                 }
-                let context_size = engine.context_size(model);
+                let context_size = model.and_then(|name| engine.context_size(name));
                 Ok(serde_json::to_string(&Count {
                     model,
+                    encoding,
                     token_count,
                     context_size,
                     remaining_tokens: context_size.map(|n| n.saturating_sub(token_count)),
@@ -235,6 +275,13 @@ impl Args {
                         .filter(|&n| n > 0)
                         .map(|n| token_count as f64 * 100.0 / n as f64),
                 })?)
+            }
+            Self::Get(Resource::Encodings { output }) => {
+                let names: Vec<_> = engine.encodings().collect();
+                match output {
+                    EncodingOutput::Name => Ok(names.join("\n")),
+                    EncodingOutput::Json => Ok(serde_json::to_string(&names)?),
+                }
             }
             Self::Get(Resource::Models { output }) => {
                 let mut names: Vec<_> = engine.models().collect();
@@ -254,11 +301,14 @@ impl Args {
                     ModelOutput::Json => {
                         let rows: Vec<_> = names
                             .into_iter()
-                            .map(|name| Model {
-                                name,
-                                context_size: engine.context_size(name),
+                            .map(|name| {
+                                Ok(Model {
+                                    name,
+                                    encoding: engine.encoding_for_model(name)?,
+                                    context_size: engine.context_size(name),
+                                })
                             })
-                            .collect();
+                            .collect::<Result<_>>()?;
                         Ok(serde_json::to_string(&rows)?)
                     }
                 }
@@ -305,6 +355,12 @@ mod tests {
     }
 
     impl Engine for Fake {
+        fn encoding_for_model(&self, _: &str) -> Result<&'static str> {
+            Ok("fake")
+        }
+        fn encodings(&self) -> impl Iterator<Item = &'static str> {
+            ["fake"].into_iter()
+        }
         fn codec(&self, _: &str) -> Result<impl Codec> {
             Ok(Fake)
         }

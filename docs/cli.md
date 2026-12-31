@@ -1,15 +1,15 @@
 # tiktoken command specification
 
-This describes the optional `cli` feature of `tiktoken-rs`. The last section
-is a proposal for review. All earlier sections describe the current draft.
+This describes the optional `cli` feature of `tiktoken-rs`.
 
 ## Commands and defaults
 
 ```text
-tiktoken count [-m MODEL] [-o plain|json] [-t TEXT | [--] FILE]
-tiktoken encode [-m MODEL] [-o plain|json] [-t TEXT | [--] FILE]
-tiktoken decode [-m MODEL] [-o plain|json] [-t IDS | [--] FILE]
+tiktoken count [-m MODEL | -e ENCODING] [-o plain|json] [-t TEXT | [--] FILE]
+tiktoken encode [-m MODEL | -e ENCODING] [-o plain|json] [-t TEXT | [--] FILE]
+tiktoken decode [-m MODEL | -e ENCODING] [-o plain|json] [-t IDS | [--] FILE]
 tiktoken get models [-o name|wide|json]
+tiktoken get encodings [-o name|json]
 tiktoken help [COMMAND ...]
 tiktoken -h | --help
 tiktoken -V | --version
@@ -23,8 +23,10 @@ environment variables and configuration files.
 | Scope | Short | Long | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | count, encode, decode | -m | --model MODEL | gpt-6.3-astra | Case-sensitive model name, snapshot or fine-tuned ID |
+| count, encode, decode | -e | --encoding ENCODING | absent | Select an encoding directly (alias `--tokenizer`) |
 | count, encode, decode | -t | --text TEXT | absent | One literal argument, including an empty string |
 | count, encode, decode | -o | --output FORMAT | plain | plain or json |
+| get encodings | -o | --output FORMAT | name | name or json |
 | get models | -o | --output FORMAT | name | name, wide or json |
 | Any command | -h | --help | | Show help for that command and exit |
 | Root | -V | --version | | Print the package version and exit |
@@ -34,14 +36,20 @@ Long options accept a separate value or `--option=value`. Repeated value flags,
 extra operands, unknown formats and missing subcommands are usage errors.
 With no arguments, `tiktoken` runs `count` when stdin is piped or redirected.
 On an interactive terminal a bare invocation displays usage and exits 2.
-Leading count options (`-m`, `-o`, `-t` or their long forms), `-` and `--`
+Leading count options (`-m`, `-e`, `-o`, `-t` or their long forms), `-` and `--`
 also imply `count`. For example, `echo 'Hello world' | tiktoken -m gpt2`
 counts three tokens including the newline. Use `count FILE` or `-- FILE`
 for a filename in first position.
 
 ## Tokenizer selection
 
-The adapter calls [bpe_for_model](../tiktoken-rs/src/api.rs). The library owns
+Specify either a model or an encoding. Supplying both exits 2, even for
+matching selectors. With `--encoding`, count JSON sets `model` and the
+three context fields to null. Unknown encodings exit 1 before reading input.
+Use `get encodings` to list canonical names or `get encodings -o json`
+for an array of names. Model catalog JSON includes each resolved encoding.
+
+The adapter calls [bpe_for_tokenizer](../tiktoken-rs/src/api.rs). The library owns
 [model matching](../tiktoken-rs/src/catalog/mod.rs) and the cached tokenizer
 instances. These examples refer to the mappings in this repository.
 
@@ -90,7 +98,7 @@ outside this command's scope.
 
 ## Round-trip UTF-8 text
 
-Use the same model on both sides. Token IDs carry no model information.
+Use the same encoding on both sides. Token IDs carry no model information.
 A different vocabulary can turn valid IDs into unrelated text.
 
 ```sh
@@ -125,7 +133,7 @@ or prompts are printed. Counts use the following formats.
   `printf 'Hello, world!' | tiktoken count -m gpt-4 -o json` produces
 
 ```json
-{"model":"gpt-4","token_count":4,"context_size":8192,"remaining_tokens":8188,"usage_percentage":0.048828125}
+{"model":"gpt-4","encoding":"cl100k_base","token_count":4,"context_size":8192,"remaining_tokens":8188,"usage_percentage":0.048828125}
 ```
 
 `remaining_tokens` is max(context_size − token_count, 0). It describes remaining
@@ -148,12 +156,12 @@ names and aliases lexicographically. Estimated names and prefix-only matches are
 | 1 | Model lookup, input, invalid UTF-8 or other output failure |
 | 2 | Command-line syntax error |
 
-When `count`, `encode` or `decode` runs without `--model`, it writes one warning to stderr before
-reading input. Explicitly selecting any model, including the default, suppresses
+When `count`, `encode` or `decode` runs without either selector, it writes one warning to stderr before
+reading input. Explicitly selecting a model or encoding suppresses
 this warning. Help, version and catalog commands never assume a model.
 
 ```text
-tiktoken count: warning: no model specified, assuming gpt-6.3-astra
+tiktoken count: warning: assuming model gpt-6.3-astra and encoding o200k_base
 ```
 
 A version estimate produces a separate stderr warning naming the earlier
@@ -162,7 +170,7 @@ and window of `gpt-5.4-mini`. Count JSON retains the requested ID. Existing pref
 matches alone do not trigger this warning.
 
 In a pipeline each command names itself in its own warning. The two warnings
-can arrive in either order. Pass the same explicit model to both commands
+can arrive in either order. Pass the same explicit model or encoding to both commands
 to suppress default warnings. Plain decode preserves the final newline
 exactly, so shells such as zsh may display a marker after unterminated text.
 
@@ -170,23 +178,3 @@ On color-capable terminals the `warning:` label appears in bold yellow.
 Redirected stderr stays plain by default. Set `NO_COLOR=1` to disable color.
 Diagnostics go to stderr. Lookup and input failures produce no partial count.
 Scripts should check the exit status before reading JSON.
-
-## Proposed extension for review
-
-Direct encoding selection is currently unsupported. To let callers pin the
-encoding independently of model names, add these paths together in a follow-up.
-
-```text
-tiktoken count [-m MODEL | -e ENCODING] [-o plain|json] [-t TEXT | [--] FILE]
-tiktoken get encodings [-o name|json]
-```
-
-- Apply the current model default and warn only when both selectors are absent.
-  Reject an explicit model plus encoding with exit 2 in either order.
-- Accept `-e` or `--encoding` with the six canonical names above. Reject an
-  unknown encoding before reading input. Keep the mapping in the engine adapter.
-- Add the resolved `encoding` field to count JSON and model catalog JSON.
-  An explicit encoding sets `model` and all capacity fields to null.
-  Plain output stays unchanged.
-- List canonical encodings in sorted order, one per line or as a JSON string
-  array. Keep model aliases separate from canonical encodings.

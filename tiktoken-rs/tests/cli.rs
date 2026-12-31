@@ -31,7 +31,9 @@ fn with_default(args: &[&str], input: &[u8]) -> String {
     checked_output(
         args,
         input,
-        &format!("tiktoken {command}: warning: no model specified, assuming gpt-6.3-astra\n"),
+        &format!(
+            "tiktoken {command}: warning: assuming model gpt-6.3-astra and encoding o200k_base\n"
+        ),
     )
 }
 
@@ -62,7 +64,7 @@ fn warning_color_respects_no_color_and_leaves_stdout_plain() {
     );
     assert_eq!(
         plain.stderr,
-        b"tiktoken count: warning: no model specified, assuming gpt-6.3-astra\n"
+        b"tiktoken count: warning: assuming model gpt-6.3-astra and encoding o200k_base\n"
     );
 }
 
@@ -112,7 +114,7 @@ fn estimated_model_warns_without_changing_the_json_model_id() {
     let output = checked_output(
         &["count", "-m", "gpt-6.4-mini", "-o", "json"],
         b"hello world",
-        "tiktoken count: warning: estimating tokenizer and context window from gpt-5.4-mini\n",
+        "tiktoken count: warning: estimating encoding o200k_base and context window from gpt-5.4-mini\n",
     );
     let record: Value = serde_json::from_str(&output).unwrap();
     assert_eq!(record["model"], "gpt-6.4-mini");
@@ -137,7 +139,7 @@ fn unavailable_context_is_null() {
     assert_eq!(
         serde_json::from_str::<Value>(&output).unwrap(),
         serde_json::json!({
-            "model": "code-search-ada-code-001", "token_count": 1, "context_size": null,
+            "model": "code-search-ada-code-001", "encoding": "r50k_base", "token_count": 1, "context_size": null,
             "remaining_tokens": null, "usage_percentage": null
         })
     );
@@ -349,7 +351,7 @@ fn pipeline_keeps_colored_warnings_separate_and_preserves_unterminated_text() {
             "{line}"
         );
         assert!(
-            line.ends_with("warning:\x1b[0m no model specified, assuming gpt-6.3-astra"),
+            line.ends_with("warning:\x1b[0m assuming model gpt-6.3-astra and encoding o200k_base"),
             "{line}"
         );
     }
@@ -373,4 +375,73 @@ fn decoding_text_reports_the_position_and_suggests_encode() {
     let err = String::from_utf8(colored.stderr).unwrap();
     assert!(err.contains("\x1b[31merror:\x1b[0m"));
     assert!(err.contains("\x1b[36mhelp:\x1b[0m"));
+}
+
+#[test]
+fn direct_encodings_round_trip_without_assuming_model_metadata() {
+    let names = success(&["get", "encodings"], b"");
+    let listed: Vec<String> =
+        serde_json::from_str(&success(&["get", "encodings", "-o", "json"], b"")).unwrap();
+    assert_eq!(
+        listed,
+        [
+            "cl100k_base",
+            "o200k_base",
+            "o200k_harmony",
+            "p50k_base",
+            "p50k_edit",
+            "r50k_base"
+        ]
+    );
+    assert_eq!(names.lines().collect::<Vec<_>>(), listed);
+    let text = "Hello, 世界! 🚀";
+    for encoding in listed {
+        let ids = success(&["encode", "-e", &encoding, "-ojson"], text.as_bytes());
+        let decoded = success(&["decode", "--tokenizer", &encoding], ids.as_bytes());
+        assert_eq!(decoded, text);
+        let count = success(
+            &[&format!("--encoding={encoding}"), "-ojson"],
+            text.as_bytes(),
+        );
+        let ids: Vec<u32> = serde_json::from_str(&ids).unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(&count).unwrap(),
+            serde_json::json!({
+                "encoding": encoding, "model": null, "token_count": ids.len(),
+                "context_size": null, "remaining_tokens": null, "usage_percentage": null
+            })
+        );
+    }
+    assert_eq!(
+        success(&["-er50k_base", "-t", text], b""),
+        success(&["-m", "gpt2", "-t", text], b"")
+    );
+}
+
+#[test]
+fn selectors_are_mutually_exclusive_in_both_orders() {
+    for command in [None, Some("count"), Some("encode"), Some("decode")] {
+        for flags in [
+            ["-m", "gpt2", "-e", "r50k_base"],
+            ["--encoding", "r50k_base", "--model", "gpt2"],
+            ["--tokenizer", "r50k_base", "-m", "gpt2"],
+        ] {
+            let args: Vec<_> = command.into_iter().chain(flags).collect();
+            let output = run(&args, b"");
+            assert_eq!(output.status.code(), Some(2), "{args:?}");
+            assert!(output.stdout.is_empty());
+            assert!(
+                String::from_utf8(output.stderr)
+                    .unwrap()
+                    .contains("cannot be used with")
+            );
+        }
+    }
+    let output = run(&["-e", "unknown", "missing.txt"], b"");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        String::from_utf8(output.stderr)
+            .unwrap()
+            .contains("get encodings")
+    );
 }

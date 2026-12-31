@@ -16,8 +16,9 @@ fn normalize_args(mut argv: Vec<std::ffi::OsString>, interactive: bool) -> Vec<s
         Some(first) => first.to_str().is_some_and(|arg| {
             matches!(
                 arg.split('=').next(),
-                Some("--model" | "--output" | "--text")
+                Some("--model" | "--encoding" | "--tokenizer" | "--output" | "--text")
             ) || arg.starts_with("-m")
+                || arg.starts_with("-e")
                 || arg.starts_with("-o")
                 || arg.starts_with("-t")
                 || matches!(arg, "-" | "--")
