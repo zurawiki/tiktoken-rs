@@ -14,7 +14,7 @@ This library provides a set of ready-made tokenizer libraries for working with G
 
 This library is built on top of the `tiktoken` library and includes some additional features and enhancements for ease of use with Rust code.
 
-Supported OpenAI models include GPT-5.4, GPT-5, GPT-4.1, GPT-4o, o1, o3, o4-mini, and gpt-oss models.
+Supported OpenAI models include GPT-6 Luna, GPT-5.4, GPT-5, GPT-4.1, GPT-4o, o1, o3, o4-mini, and gpt-oss models.
 
 > **Scope:** This crate is focused on OpenAI tokenizers (tiktoken). For non-OpenAI models
 > (Llama, Gemini, Mistral, etc.), use the [HuggingFace `tokenizers`](https://crates.io/crates/tokenizers) crate.
@@ -170,7 +170,7 @@ println!("Remaining context: {}", remaining_context);
 | Encoding name           | OpenAI models                                                                  |
 | ----------------------- | ------------------------------------------------------------------------------ |
 | `o200k_harmony`         | `gpt-oss-20b`, `gpt-oss-120b`                                                  |
-| `o200k_base`            | GPT-5 series, `o1`/`o3`/`o4` series, `gpt-4o`, `gpt-4.5`, `gpt-4.1`, `codex-*` |
+| `o200k_base`            | GPT-6 and GPT-5 series, `o1`/`o3`/`o4` series, `gpt-4o`, `gpt-4.5`, `gpt-4.1`, `codex-*` |
 | `cl100k_base`           | `gpt-4`, `gpt-3.5-turbo`, `text-embedding-ada-002`, `text-embedding-3-*`       |
 | `p50k_base`             | Code models, `text-davinci-002`, `text-davinci-003`                            |
 | `p50k_edit`             | Edit models like `text-davinci-edit-001`, `code-davinci-edit-001`              |
@@ -179,8 +179,9 @@ println!("Remaining context: {}", remaining_context);
 ### Context sizes
 
 `get_context_size` uses the GPT-6 family default for any name beginning with
-`gpt-6`, including variants and snapshots. GPT-6 tokenizer lookup and token-budget
-helpers are unsupported because no encoding mapping is available.
+`gpt-6`, including variants and snapshots. The [OpenAI tokenizer](https://developers.openai.com/api/docs/tokenizer)
+groups GPT-6.x with GPT-5.x. This crate maps those families to `o200k_base`.
+GPT-6 support extends the mappings in upstream tiktoken 0.14.0.
 
 | Model                                                               | Context window |
 | ------------------------------------------------------------------- | -------------- |

@@ -45,8 +45,13 @@ const MODEL_PREFIX_TO_TOKENIZER: &[(&str, Tokenizer)] = &[
     ("gpt-oss-", Tokenizer::O200kHarmony),
 ];
 
-const EXTRA_MODEL_PREFIX_TO_TOKENIZER: &[(&str, Tokenizer)] =
-    &[("codex-mini", Tokenizer::O200kBase)];
+// OpenAI groups GPT-6.x with GPT-5.x at https://developers.openai.com/api/docs/tokenizer.
+// Keep these extensions separate until upstream tiktoken includes GPT-6.
+const EXTRA_MODEL_PREFIX_TO_TOKENIZER: &[(&str, Tokenizer)] = &[
+    ("codex-mini", Tokenizer::O200kBase),
+    ("gpt-6-", Tokenizer::O200kBase),
+    ("gpt-6.", Tokenizer::O200kBase),
+];
 
 // Keep this in sync with:
 // https://github.com/openai/tiktoken/blob/0.14.0/tiktoken/model.py#L29-L85
@@ -103,6 +108,12 @@ const MODEL_TO_TOKENIZER: &[(&str, Tokenizer)] = &[
     ("text-search-ada-doc-001", Tokenizer::R50kBase),
     ("code-search-babbage-code-001", Tokenizer::R50kBase),
     ("code-search-ada-code-001", Tokenizer::R50kBase),
+    // GPT-6 names from https://developers.openai.com/api/docs/models
+    ("gpt-6", Tokenizer::O200kBase),
+    ("gpt-6-luna", Tokenizer::O200kBase),
+    ("gpt-6.1-terra", Tokenizer::O200kBase),
+    ("gpt-6.2-sol", Tokenizer::O200kBase),
+    ("gpt-6.3-astra", Tokenizer::O200kBase),
     // open source
     ("gpt2", Tokenizer::Gpt2),
     ("gpt-2", Tokenizer::Gpt2), // Maintains consistency with gpt-4
@@ -168,6 +179,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn gpt6_uses_the_same_encoding_as_gpt5() {
+        for name in [
+            "gpt-6",
+            "gpt-6-luna",
+            "gpt-6.1-terra",
+            "gpt-6.2-sol",
+            "gpt-6.3-astra",
+            "gpt-6-astra-2026-09-03",
+            "ft:gpt-6-luna:org:custom",
+        ] {
+            assert_eq!(get_tokenizer(name), Some(Tokenizer::O200kBase), "{name}");
+        }
+        for name in ["gpt-60", "gpt-6_future", "gpt-7"] {
+            assert_eq!(get_tokenizer(name), None, "{name}");
+        }
+    }
+
+    #[test]
     fn test_gpt5_prefix_matches_upstream() {
         // Upstream accepts any name beginning with "gpt-5", including unknown suffixes.
         for suffix in ["", "-mini", ".4", "_future"] {
@@ -176,7 +205,6 @@ mod tests {
                 Some(Tokenizer::O200kBase)
             );
         }
-        assert_eq!(get_tokenizer("gpt-6_future"), None);
     }
 
     #[test]
