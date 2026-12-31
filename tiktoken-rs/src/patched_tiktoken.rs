@@ -238,11 +238,29 @@ impl CoreBPE {
         }
     }
 
+    /// Decode tokens produced by this tokenizer into individual byte chunks.
+    ///
+    /// # Panics
+    ///
+    /// Panics on unknown token IDs. For externally supplied IDs, use
+    /// [`Self::try_decode_native_and_split`].
+    #[deprecated(
+        since = "0.12.2",
+        note = "use try_decode_native_and_split and handle each Result before removal in 0.13.0"
+    )]
+    pub fn _decode_native_and_split(
+        &self,
+        tokens: Vec<Rank>,
+    ) -> impl Iterator<Item = Vec<u8>> + '_ {
+        self.try_decode_native_and_split(tokens)
+            .map(|piece| piece.expect("unknown token ID"))
+    }
+
     /// Decode each token into its bytes, preserving token boundaries.
     ///
     /// Unknown token IDs yield [`DecodeKeyError`] instead of panicking or being
     /// silently discarded. Collect into a `Result<Vec<_>, _>` to stop at the first error.
-    pub fn _decode_native_and_split(
+    pub fn try_decode_native_and_split(
         &self,
         tokens: Vec<Rank>,
     ) -> impl Iterator<Item = Result<Vec<u8>, DecodeKeyError>> + '_ {
@@ -312,7 +330,7 @@ impl CoreBPE {
             false => self.encode_ordinary(text),
         };
 
-        self._decode_native_and_split(encoded).map(|token| {
+        self.try_decode_native_and_split(encoded).map(|token| {
             // Map each token to a Result<String>
             let token = token?;
             Ok(String::from_utf8_lossy(token.as_slice()).to_string())

@@ -79,18 +79,22 @@ The crate requires Rust 1.85 or newer.
 
 ## Decoding externally supplied token IDs
 
-`CoreBPE::_decode_native_and_split` decodes token IDs into byte chunks in input
+`CoreBPE::try_decode_native_and_split` decodes token IDs into byte chunks in input
 order, preserving token boundaries. Each iterator item is a
 `Result<Vec<u8>, DecodeKeyError>`; an unknown ID yields a `DecodeKeyError`.
 Handle each result individually, or collect into `Result<Vec<_>, _>` to stop at
 the first error.
+
+`CoreBPE::_decode_native_and_split` is deprecated as of 0.12.2 and will be removed
+in 0.13.0. It panics on unknown IDs. To migrate, use `try_decode_native_and_split`
+and collect the results as shown below.
 
 ```rust
 use tiktoken_rs::cl100k_base_singleton;
 
 let bpe = cl100k_base_singleton();
 let tokens = bpe.encode_ordinary("hello world");
-let pieces = bpe._decode_native_and_split(tokens)
+let pieces = bpe.try_decode_native_and_split(tokens)
     .collect::<Result<Vec<_>, _>>()?;
 # Ok::<(), tiktoken_rs::DecodeKeyError>(())
 ```
