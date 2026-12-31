@@ -80,9 +80,40 @@ jobs:
               with:
                   install_args: hk shellcheck github:jdx/arbitre
             - run: hk check --all
-            - run: cargo +nightly clippy --all-features --all-targets -- -D warnings --allow deprecated
             - run: cargo +stable package --all-features
             - run: cargo +stable test --release --features cli --bin tiktoken -- --ignored
+
+    quality:
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        env:
+            CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
+        steps:
+            - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+              with:
+                  persist-credentials: false
+                  fetch-depth: 2
+                  submodules: recursive
+            - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+              with:
+                  components: llvm-tools-preview
+            - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+            - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+            - run: cargo hack check --feature-powerset
+            - run: cargo deny check
+            - run: cargo machete
+            - name: Compare public API with the PR base
+              if: github.event_name == 'pull_request'
+              env:
+                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+              run: cargo semver-checks --all-features --baseline-rev "$BASE_SHA"
+            - run: cargo llvm-cov nextest --all-features --no-report
+            - name: Report coverage
+              shell: bash
+              run: |
+                  echo '```' >> "$GITHUB_STEP_SUMMARY"
+                  cargo llvm-cov report --summary-only | tee -a "$GITHUB_STEP_SUMMARY"
+                  echo '```' >> "$GITHUB_STEP_SUMMARY"
 
     should-publish:
         name: Check crates.io for the current version

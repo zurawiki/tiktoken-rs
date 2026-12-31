@@ -12,14 +12,14 @@ build:
 alias b := build
 
 run *args:
-    cargo run -- "$@"
+    cargo run --features cli --bin tiktoken -- "$@"
 alias r := run
 
 release:
     cargo build --release
 
 install:
-    cargo install --path .
+    cargo install --path tiktoken-rs --features cli --bin tiktoken
 
 test *args:
     cargo test --all-features {{args}}
@@ -28,19 +28,9 @@ alias t := test
 bench *args:
     cargo +nightly bench {{args}}
 
-lint:
-    cargo +nightly fmt --all -- --check
-    cargo +nightly clippy --all-features --all-targets -- -D warnings --allow deprecated
-
-fix:
-    cargo +nightly fix --allow-dirty --allow-staged
-    cargo +nightly clippy --all-features --all-targets --fix --allow-dirty --allow-staged -- -D warnings --allow deprecated
-    cargo +nightly fmt --all
-alias f := fix
-
-
 # Bump version. level=major,minor,patch
 version level:
+    hk check --all
     git diff-index --exit-code HEAD > /dev/null || ! echo You have untracked changes. Commit your changes before bumping the version.
     cargo set-version --bump {{level}}
     cargo update # This bumps Cargo.lock
@@ -49,11 +39,11 @@ version level:
         git push origin HEAD
     git push
 
-release-patch: lint build test
+release-patch: build test
     just version patch
 
-release-minor: lint build test
+release-minor: build test
     just version minor
 
-release-major: lint build test
+release-major: build test
     just version major
