@@ -196,6 +196,21 @@ fn default_and_explicit_models_select_the_expected_tokenizers() {
 }
 
 #[test]
+fn leading_count_options_work_without_the_verb() {
+    let input = b"Hello world\n";
+    assert_eq!(success(&["-m", "gpt2"], input), "3\n");
+    assert_eq!(success(&["--model=gpt2", "-"], input), "3\n");
+    assert_eq!(success(&["-thello", "-mgpt2"], input), "1\n");
+    assert_eq!(
+        success(&["-ojson", "--model", "gpt2"], input),
+        success(&["count", "-m", "gpt2", "-o", "json"], input)
+    );
+    assert_eq!(with_default(&["--output=plain"], input), "3\n");
+    assert_eq!(run(&["-m"], b"").status.code(), Some(2));
+    assert_eq!(run(&["counnt"], input).status.code(), Some(2));
+}
+
+#[test]
 fn invalid_selectors_and_operands_are_usage_errors() {
     for args in [
         &["get"][..],
