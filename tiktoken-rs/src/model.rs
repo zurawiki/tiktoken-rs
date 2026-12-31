@@ -88,6 +88,9 @@ pub fn get_context_size(model: &str) -> Option<usize> {
     if starts_with_any!(model, "gpt-4") {
         return Some(8192);
     }
+    if starts_with_any!(model, "gpt-3.5-turbo-instruct", "gpt-35-turbo-instruct") {
+        return Some(4096);
+    }
     if starts_with_any!(model, "gpt-3.5-turbo-0125") {
         return Some(16_385);
     }
@@ -102,6 +105,9 @@ pub fn get_context_size(model: &str) -> Option<usize> {
     }
     if starts_with_any!(model, "text-davinci-002", "text-davinci-003") {
         return Some(4097);
+    }
+    if matches!(model, "davinci-002" | "babbage-002") {
+        return Some(16_384);
     }
     if starts_with_any!(model, "ada", "babbage", "curie") {
         return Some(2049);
