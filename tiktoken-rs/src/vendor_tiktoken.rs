@@ -396,7 +396,16 @@ impl CoreBPE {
             let mut start_find = start;
             loop {
                 // Find the next allowed special token, if any
-                next_special = special_regex.find_from_pos(text, start_find).unwrap();
+                if allowed_special.is_empty() {
+                    next_special = None;
+                    break;
+                }
+                next_special =
+                    special_regex
+                        .find_from_pos(text, start_find)
+                        .map_err(|e| EncodeError {
+                            message: format!("Regex error while matching special tokens: {e}"),
+                        })?;
                 match next_special {
                     Some(m) => {
                         if allowed_special.contains(&text[m.start()..m.end()]) {
@@ -483,23 +492,29 @@ impl CoreBPE {
         (tokens, last_piece_token_len)
     }
 
-    pub fn _encode_unstable_native(
+    /// Return stable token IDs and possible completions of the remaining text.
+    ///
+    /// Only tokens in `allowed_special` are recognized as special. Returns an
+    /// [`EncodeError`] if tokenization or decoding the unstable suffix fails.
+    pub fn try_encode_unstable(
         &self,
         text: &str,
         allowed_special: &HashSet<&str>,
-    ) -> (Vec<Rank>, HashSet<Vec<Rank>>) {
-        let (tokens, last_piece_token_len) = self.encode(text, allowed_special).unwrap();
+    ) -> Result<(Vec<Rank>, HashSet<Vec<Rank>>), EncodeError> {
+        let (tokens, last_piece_token_len) = self.encode(text, allowed_special)?;
         if last_piece_token_len == 0 {
             // If last_piece_token_len is zero, the last token was a special token and we have
             // no unstable bytes
-            return (tokens, HashSet::new());
+            return Ok((tokens, HashSet::new()));
         }
         let (mut tokens, last_piece_token_len) =
             self._increase_last_piece_token_len(tokens, last_piece_token_len);
 
         let unstable_bytes = self
             .decode_bytes(&tokens[tokens.len() - last_piece_token_len..])
-            .unwrap();
+            .map_err(|e| EncodeError {
+                message: e.to_string(),
+            })?;
         tokens.truncate(tokens.len() - last_piece_token_len);
 
         // TODO: we should try harder to find additional stable tokens
@@ -508,7 +523,7 @@ impl CoreBPE {
 
         let mut completions = HashSet::new();
         if unstable_bytes.is_empty() {
-            return (tokens, completions);
+            return Ok((tokens, completions));
         }
 
         // This is the easy bit. Just find all single tokens that start with unstable_bytes
@@ -547,7 +562,7 @@ impl CoreBPE {
                     // So convert to UTF-8 and do regex splitting.
                     // E.g. with cl100k_base "  !" gets split to " " + " !",
                     // but byte_pair_encode("  !") != byte_pair_encode(" ")
-                    Ok(s) => self.encode_ordinary(s),
+                    Ok(s) => self.encode(s, &HashSet::new())?.0,
 
                     // Technically, whether or not this arm is correct depends on whether there
                     // would be a regex split before the UTF-8 truncation point.
@@ -598,7 +613,7 @@ impl CoreBPE {
             }
         }
 
-        (tokens, completions)
+        Ok((tokens, completions))
     }
 
     // pub fn new<E, SE, NSE>(
