@@ -43,6 +43,31 @@ fn test_gpt6_context_size() {
 }
 
 #[test]
+fn gpt6_tokenizer_is_available_for_releases_and_snapshots() {
+    use tiktoken_rs::tokenizer::{Tokenizer, get_tokenizer, model_names};
+
+    for id in [
+        "gpt-6.3-astra",
+        "gpt-6.2-sol",
+        "gpt-6.1-terra",
+        "gpt-6-luna",
+    ] {
+        assert!(model_names().any(|name| name == id), "{id}");
+    }
+    for id in [
+        "gpt-6",
+        "gpt-6-astra-2026-09-03",
+        "ft:gpt-6-luna:org:id",
+        "gpt-6.1",
+    ] {
+        assert_eq!(get_tokenizer(id), Some(Tokenizer::O200kBase), "{id}");
+    }
+    for id in ["gpt-60", "gpt-6_future", "gpt-7"] {
+        assert_eq!(get_tokenizer(id), None, "{id}");
+    }
+}
+
+#[test]
 fn test_gpt5_context_size() {
     assert_eq!(get_context_size("gpt-5"), Some(400_000));
     assert_eq!(get_context_size("gpt-5-mini"), Some(400_000));

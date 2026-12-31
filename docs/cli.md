@@ -35,7 +35,7 @@ A bare `tiktoken` displays usage on stderr and exits 2.
 ## Tokenizer selection
 
 The adapter calls [bpe_for_model](../tiktoken-rs/src/api.rs). The library owns
-[model matching](../tiktoken-rs/src/tokenizer.rs) and the cached tokenizer
+[model matching](../tiktoken-rs/src/catalog/mod.rs) and the cached tokenizer
 instances. These examples refer to the mappings in this repository.
 
 | Encoding | Example selectors for --model |
@@ -51,8 +51,8 @@ instances. These examples refer to the mappings in this repository.
 r50k_base instance. The full set of exact model names comes from `get models`.
 
 1. For `ft:BASE:...`, resolve BASE. Retain the supplied ID for JSON output.
-2. Try an exact model or alias, then the first matching upstream prefix, then
-   local extension prefixes. Prefix matches can accept unlisted or future names.
+2. Try an exact name, then a registered release with a dated snapshot suffix,
+   then the longest matching tokenizer prefix in the [catalog](../tiktoken-rs/src/catalog/data.rs). Prefix matches can accept unlisted or future names.
 3. If there is no mapping, fail with exit 1 before opening a file or reading
    stdin. Never guess an encoding from a context window or silently fall back.
 4. Use the cached tokenizer to count ordinary text. For JSON, independently look
