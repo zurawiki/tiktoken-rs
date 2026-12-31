@@ -41,14 +41,14 @@ fn main() -> ExitCode {
                 .and_then(|()| stdout.flush())
             {
                 if err.kind() != io::ErrorKind::BrokenPipe {
-                    eprintln!("tiktoken: cannot write stdout: {err}");
+                    cli::error(&anyhow::Error::new(err).context("cannot write stdout"));
                     return ExitCode::FAILURE;
                 }
             }
             ExitCode::SUCCESS
         }
         Err(err) => {
-            eprintln!("tiktoken: {err:#}");
+            cli::error(&err);
             ExitCode::FAILURE
         }
     }

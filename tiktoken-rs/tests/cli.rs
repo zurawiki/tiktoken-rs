@@ -354,3 +354,23 @@ fn pipeline_keeps_colored_warnings_separate_and_preserves_unterminated_text() {
         );
     }
 }
+
+#[test]
+fn decoding_text_reports_the_position_and_suggests_encode() {
+    let output = run(&["decode", "-m", "gpt2"], b"15 hello");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let err = String::from_utf8(output.stderr).unwrap();
+    assert!(err.starts_with("error: invalid token ID at position 2\n  help:"));
+    assert!(err.contains("tiktoken encode"));
+
+    let colored = Command::new(env!("CARGO_BIN_EXE_tiktoken"))
+        .args(["decode", "-m", "gpt2", "-t", "hello"])
+        .env_remove("NO_COLOR")
+        .env("CLICOLOR_FORCE", "1")
+        .output()
+        .unwrap();
+    let err = String::from_utf8(colored.stderr).unwrap();
+    assert!(err.contains("\x1b[31merror:\x1b[0m"));
+    assert!(err.contains("\x1b[36mhelp:\x1b[0m"));
+}

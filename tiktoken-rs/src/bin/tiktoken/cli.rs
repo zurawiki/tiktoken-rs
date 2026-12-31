@@ -6,7 +6,10 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use clap::{Parser, Subcommand, ValueEnum, builder::styling::AnsiColor};
+use clap::{
+    Parser, Subcommand, ValueEnum,
+    builder::styling::{AnsiColor, Style},
+};
 use serde::Serialize;
 
 use crate::engine::{Codec, Engine};
@@ -91,19 +94,45 @@ struct Model {
     context_size: Option<usize>,
 }
 
-fn warn(command: &str, message: std::fmt::Arguments<'_>) {
+// Format the entire diagnostic before writing so pipeline stages sharing
+// stderr cannot interleave the individual style and message fragments.
+fn diagnostic(render: impl FnOnce(&dyn Fn(AnsiColor) -> Style) -> String) {
     use std::io::Write;
-
-    // A pipeline shares stderr across processes. Format first so that style
-    // changes and interpolated values do not split the line into writes.
     let mut stderr = anstream::stderr();
-    let style = if stderr.current_choice() == anstream::ColorChoice::Never {
-        Default::default()
-    } else {
-        AnsiColor::Yellow.on_default().bold()
-    };
-    let line = format!("tiktoken {command}: {style}warning:{style:#} {message}\n");
+    let color = stderr.current_choice() != anstream::ColorChoice::Never;
+    let line = render(&|c| {
+        if color {
+            c.on_default().bold()
+        } else {
+            Style::new()
+        }
+    });
     let _ = stderr.write_all(line.as_bytes());
+}
+
+fn warn(command: &str, message: std::fmt::Arguments<'_>) {
+    diagnostic(|style| {
+        let yellow = style(AnsiColor::Yellow);
+        format!("tiktoken {command}: {yellow}warning:{yellow:#} {message}\n")
+    });
+}
+
+pub fn error(err: &anyhow::Error) {
+    diagnostic(|style| {
+        let red = style(AnsiColor::Red);
+        let cyan = style(AnsiColor::Cyan);
+        if err.is::<std::num::ParseIntError>() {
+            format!(
+                "{red}error:{red:#} {err}\n  {cyan}help:{cyan:#} pass unsigned token IDs to `tiktoken decode`, or use `tiktoken encode` for text\n"
+            )
+        } else if err.is::<serde_json::Error>() {
+            format!(
+                "{red}error:{red:#} {err:#}\n  {cyan}help:{cyan:#} use a JSON array like [15, 16] or whitespace-separated IDs like 15 16\n"
+            )
+        } else {
+            format!("{red}error:{red:#} {err:#}\n")
+        }
+    });
 }
 
 fn parse_ids(input: &str) -> Result<Vec<u32>> {
