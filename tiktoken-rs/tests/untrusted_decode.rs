@@ -36,6 +36,7 @@ fn split_decode_can_collect_errors_and_empty_input() {
 fn split_decode_preserves_the_published_iterator_type_and_boundaries() {
     let bpe = cl100k_base_singleton();
     let tokens = bpe.encode_with_special_tokens("hello <|endoftext|>世界");
+    #[allow(deprecated)] // Check the published 0.12 iterator type.
     let pieces: Vec<Vec<u8>> = bpe._decode_native_and_split(tokens.clone()).collect();
     assert_eq!(pieces.len(), tokens.len());
     for (piece, id) in pieces.iter().zip(tokens) {
