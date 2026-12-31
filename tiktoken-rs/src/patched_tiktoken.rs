@@ -244,6 +244,10 @@ impl CoreBPE {
     ///
     /// Panics on unknown token IDs. For externally supplied IDs, use
     /// [`Self::try_decode_native_and_split`].
+    #[deprecated(
+        since = "0.12.2",
+        note = "use try_decode_native_and_split and handle each Result before removal in 0.13.0"
+    )]
     pub fn _decode_native_and_split(
         &self,
         tokens: Vec<Rank>,
