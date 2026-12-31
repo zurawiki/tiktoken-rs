@@ -76,7 +76,7 @@ jobs:
 
             - run: cargo +nightly fmt --all -- --check
             - run: cargo +nightly clippy --all-features --all-targets -- -D warnings --allow deprecated
-            - run: cargo +stable package
+            - run: cargo +stable package --all-features
             - run: cargo +stable test --release --features cli --bin tiktoken -- --ignored
 
     should-publish:
