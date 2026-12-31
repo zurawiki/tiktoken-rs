@@ -185,6 +185,8 @@ helpers are unsupported because no encoding mapping is available.
 | Model                                                               | Context window |
 | ------------------------------------------------------------------- | -------------- |
 | `gpt-6*`                                                            | 1,050,000      |
+| `gpt-5.6-sol`, `gpt-5.6-luna`, `gpt-5.6-terra`                      | 1,050,000      |
+| `gpt-5.5`, `gpt-5.5-pro`                                            | 1,050,000      |
 | `gpt-5.4`, `gpt-5.4-pro`                                            | 1,050,000      |
 | `gpt-4.1`, `gpt-4.1-mini`, `gpt-4.1-nano`                           | 1,047,576      |
 | `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5.4-mini`, `gpt-5.4-nano` | 400,000        |
