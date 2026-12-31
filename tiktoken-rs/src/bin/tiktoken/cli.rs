@@ -97,6 +97,11 @@ impl Args {
                 });
                 // Resolve the model before blocking on a possibly unbounded pipe.
                 let count = engine.counter(model)?;
+                if let Some(source) = engine.estimated_from(model) {
+                    eprintln!(
+                        "tiktoken: warning: estimating tokenizer and context window from {source}"
+                    );
+                }
                 let input = read_input(text, file, stdin)?;
                 let token_count = count(&input);
                 if matches!(output, CountOutput::Plain) {
@@ -172,6 +177,10 @@ mod tests {
 
         fn context_size(&self, _: &str) -> Option<usize> {
             Some(2)
+        }
+
+        fn estimated_from(&self, _: &str) -> Option<&'static str> {
+            None
         }
 
         fn models(&self) -> impl Iterator<Item = &'static str> {

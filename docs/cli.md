@@ -52,7 +52,8 @@ r50k_base instance. The full set of exact model names comes from `get models`.
 
 1. For `ft:BASE:...`, resolve BASE. Retain the supplied ID for JSON output.
 2. Try an exact name, then a registered release with a dated snapshot suffix,
-   then the longest matching tokenizer prefix in the [catalog](../tiktoken-rs/src/catalog/data.rs). Prefix matches can accept unlisted or future names.
+   then a [version estimate](../tiktoken-rs/src/catalog/estimate.rs) from the most
+   recent matching GPT variant. Finally, try the longest matching tokenizer prefix in the [catalog](../tiktoken-rs/src/catalog/data.rs). Prefix matches can accept unlisted or future names.
 3. If there is no mapping, fail with exit 1 before opening a file or reading
    stdin. Never guess an encoding from a context window or silently fall back.
 4. Use the cached tokenizer to count ordinary text. For JSON, independently look
@@ -99,7 +100,7 @@ may exceed 100. A zero window yields a null percentage. An unknown window
 yields null for all three capacity fields. Over-budget inputs still succeed.
 
 `get models` reads no text and initializes no BPE. It sorts exact registered
-names and aliases lexicographically. Names recognized only by prefix are omitted.
+names and aliases lexicographically. Estimated names and prefix-only matches are omitted.
 
 | Format | Output |
 | --- | --- |
@@ -120,6 +121,11 @@ this warning. Help, version and catalog commands never assume a model.
 ```text
 tiktoken: warning: no model specified, assuming gpt-6.3-astra
 ```
+
+A version estimate produces a separate stderr warning naming the earlier
+release. For example, a hypothetical `gpt-6.4-mini` inherits the tokenizer
+and window of `gpt-5.4-mini`. JSON retains the requested ID. Existing prefix
+matches alone do not trigger this warning.
 
 Diagnostics go to stderr. Lookup and input failures produce no partial count.
 Scripts should check the exit status before reading JSON.

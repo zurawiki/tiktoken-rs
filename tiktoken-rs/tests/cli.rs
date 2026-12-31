@@ -68,6 +68,20 @@ fn file_input_and_json_use_selected_model() {
 }
 
 #[test]
+fn estimated_model_warns_without_changing_the_json_model_id() {
+    let output = checked_output(
+        &["count", "-m", "gpt-6.4-mini", "-o", "json"],
+        b"hello world",
+        "tiktoken: warning: estimating tokenizer and context window from gpt-5.4-mini\n",
+    );
+    let record: Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(record["model"], "gpt-6.4-mini");
+    assert_eq!(record["context_size"], 400_000);
+    assert_eq!(record["token_count"], 2);
+    assert_eq!(run(&["count", "-m", "gpt-8"], b"").status.code(), Some(1));
+}
+
+#[test]
 fn unavailable_context_is_null() {
     let output = success(
         &[

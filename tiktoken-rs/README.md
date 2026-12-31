@@ -40,7 +40,9 @@ tiktoken get models -o json
 (`-t` / `--text`). It reads the entire input into memory, preserves whitespace,
 and counts special-token spellings as ordinary text. It defaults to `gpt-6.3-astra` (`o200k_base`).
 If you omit the model, the command names the assumed model on stderr.
-For reproducible scripts, specify `-m` / `--model` explicitly to suppress the warning.
+For reproducible scripts, select a registered model with `-m` / `--model`.
+If the library estimates an unlisted GPT version from an earlier release,
+the CLI names that release on stderr.
 
 The default output is a single decimal count. With `-o json`, the command returns
 `model`, `token_count`, `context_size`, `remaining_tokens`, and `usage_percentage`.
