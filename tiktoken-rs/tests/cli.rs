@@ -18,24 +18,36 @@ fn run(args: &[&str], input: &[u8]) -> Output {
 }
 
 fn success(args: &[&str], input: &[u8]) -> String {
+    checked_output(args, input, "")
+}
+
+fn with_default(args: &[&str], input: &[u8]) -> String {
+    checked_output(
+        args,
+        input,
+        "tiktoken: warning: no model specified, assuming gpt-6.3-astra\n",
+    )
+}
+
+fn checked_output(args: &[&str], input: &[u8], expected_stderr: &str) -> String {
     let output = run(args, input);
     assert!(output.status.success(), "{output:?}");
-    assert!(output.stderr.is_empty(), "{output:?}");
+    assert_eq!(output.stderr, expected_stderr.as_bytes(), "{args:?}");
     String::from_utf8(output.stdout).unwrap()
 }
 
 #[test]
 fn stdin_and_literal_preserve_whitespace_unicode_and_special_spellings() {
     let text = "  世界 👋\r\n<|endoftext|>\n";
-    let expected = tiktoken_rs::bpe_for_model("gpt-4.1")
+    let expected = tiktoken_rs::bpe_for_model("gpt-6.3-astra")
         .unwrap()
         .encode_ordinary(text)
         .len();
     let expected = format!("{expected}\n");
-    assert_eq!(success(&["count"], text.as_bytes()), expected);
-    assert_eq!(success(&["count", "-"], text.as_bytes()), expected);
-    assert_eq!(success(&["count", "-t", text], b""), expected);
-    assert_eq!(success(&["count"], b""), "0\n");
+    assert_eq!(with_default(&["count"], text.as_bytes()), expected);
+    assert_eq!(with_default(&["count", "-"], text.as_bytes()), expected);
+    assert_eq!(with_default(&["count", "-t", text], b""), expected);
+    assert_eq!(with_default(&["count"], b""), "0\n");
 }
 
 #[test]
@@ -105,6 +117,7 @@ fn usage_errors_exit_two_and_runtime_errors_exit_one() {
 
 #[test]
 fn help_and_version_do_not_require_input() {
+    assert!(success(&["count", "--help"], b"").contains("gpt-6.3-astra"));
     assert!(success(&["--help"], b"").contains("tiktoken count"));
     assert_eq!(
         success(&["--version"], b""),
@@ -116,10 +129,17 @@ fn help_and_version_do_not_require_input() {
 fn default_and_explicit_models_select_the_expected_tokenizers() {
     // This input gives different counts for o200k_base, cl100k_base and r50k_base.
     let text = "こんにちは世界 👋".as_bytes();
-    let default = success(&["count", "-o", "json"], text);
+    let default = with_default(&["count", "-o", "json"], text);
     let record: Value = serde_json::from_str(&default).unwrap();
-    assert_eq!(record["model"], "gpt-4.1");
+    assert_eq!(record["model"], "gpt-6.3-astra");
     assert_eq!(record["token_count"], 4);
+    assert_eq!(record["context_size"], 1_050_000);
+    assert_eq!(record["remaining_tokens"], 1_049_996);
+    assert_eq!(
+        default,
+        success(&["count", "-m", "gpt-6.3-astra", "-o", "json"], text)
+    );
+    assert_eq!(success(&["count", "-m", "gpt-4.1"], text), "4\n");
     assert_eq!(success(&["count", "-m", "gpt-4"], text), "6\n");
     assert_eq!(success(&["count", "-m", "gpt2"], text), "12\n");
 }

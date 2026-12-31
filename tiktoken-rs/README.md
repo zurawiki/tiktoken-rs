@@ -38,8 +38,9 @@ tiktoken get models -o json
 
 `count` reads one UTF-8 file, standard input (no file or `-`), or literal text
 (`-t` / `--text`). It reads the entire input into memory, preserves whitespace,
-and counts special-token spellings as ordinary text. It defaults to `gpt-4.1`.
-Use `-m` / `--model` to choose a different model or snapshot.
+and counts special-token spellings as ordinary text. It defaults to `gpt-6.3-astra` (`o200k_base`).
+If you omit the model, the command names the assumed model on stderr.
+For reproducible scripts, specify `-m` / `--model` explicitly to suppress the warning.
 
 The default output is a single decimal count. With `-o json`, the command returns
 `model`, `token_count`, `context_size`, `remaining_tokens`, and `usage_percentage`.

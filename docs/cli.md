@@ -13,14 +13,14 @@ tiktoken -h | --help
 tiktoken -V | --version
 ```
 
-`tiktoken count` resolves `gpt-4.1` to `o200k_base`, reads stdin until EOF,
+`tiktoken count` resolves `gpt-6.3-astra` to `o200k_base`, reads stdin until EOF,
 and prints a decimal count. The library itself requires an explicit model or
 tokenizer. The CLI default is fixed and independent of installed model lists,
 environment variables and configuration files.
 
 | Scope | Short | Long | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| count | -m | --model MODEL | gpt-4.1 | Case-sensitive model name, snapshot or fine-tuned ID |
+| count | -m | --model MODEL | gpt-6.3-astra | Case-sensitive model name, snapshot or fine-tuned ID |
 | count | -t | --text TEXT | absent | One literal argument, including an empty string |
 | count | -o | --output FORMAT | plain | plain or json |
 | get models | -o | --output FORMAT | name | name, wide or json |
@@ -40,7 +40,7 @@ instances. These examples refer to the mappings in this repository.
 
 | Encoding | Example selectors for --model |
 | --- | --- |
-| o200k_base | gpt-4.1 (default), gpt-4o, gpt-5, o1, o3, o4-mini |
+| o200k_base | gpt-6.3-astra (default), gpt-6-luna, gpt-4.1, gpt-4o, gpt-5, o1, o3, o4-mini |
 | o200k_harmony | gpt-oss-20b, gpt-oss-120b |
 | cl100k_base | gpt-4, gpt-4-turbo, gpt-3.5-turbo, text-embedding-3-small |
 | p50k_base | text-davinci-003, code-davinci-002 |
@@ -58,7 +58,7 @@ r50k_base instance. The full set of exact model names comes from `get models`.
 4. Use the cached tokenizer to count ordinary text. For JSON, independently look
    up [context capacity](../tiktoken-rs/src/model.rs). A known tokenizer with an
    unknown window still produces a valid count. For example, `gpt2` has no
-   window here. The reverse case, such as `gpt-6` in this revision, fails at step 3.
+   window here. The reverse case, such as `gpt-4.5` in this revision, fails at step 3.
 
 ## Input contract
 
@@ -113,6 +113,14 @@ names and aliases lexicographically. Names recognized only by prefix are omitted
 | 1 | Model lookup, input, invalid UTF-8 or other output failure |
 | 2 | Command-line syntax error |
 
+When `count` runs without `--model`, it writes one warning to stderr before
+reading input. Explicitly selecting any model, including the default, suppresses
+this warning. Help, version and catalog commands never assume a model.
+
+```text
+tiktoken: warning: no model specified, assuming gpt-6.3-astra
+```
+
 Diagnostics go to stderr. Lookup and input failures produce no partial count.
 Scripts should check the exit status before reading JSON.
 
@@ -126,7 +134,7 @@ tiktoken count [-m MODEL | -e ENCODING] [-o plain|json] [-t TEXT | [--] FILE]
 tiktoken get encodings [-o name|json]
 ```
 
-- Apply the current model default only when both selectors are absent.
+- Apply the current model default and warn only when both selectors are absent.
   Reject an explicit model plus encoding with exit 2 in either order.
 - Accept `-e` or `--encoding` with the six canonical names above. Reject an
   unknown encoding before reading input. Keep the mapping in the engine adapter.

@@ -11,6 +11,8 @@ use serde::Serialize;
 
 use crate::engine::Engine;
 
+const DEFAULT_MODEL: &str = "gpt-6.3-astra";
+
 #[derive(Parser)]
 #[command(
     name = "tiktoken",
@@ -26,9 +28,8 @@ Examples:
 pub enum Args {
     /// Count ordinary tokens in one UTF-8 input, preserving whitespace
     Count {
-        /// Model name or snapshot
-        #[arg(short, long, default_value = "gpt-4.1")]
-        model: String,
+        #[arg(short, long, help = format!("Model name or snapshot (default: {DEFAULT_MODEL}, warns on stderr)"))]
+        model: Option<String>,
         /// Output format
         #[arg(short, long, value_enum, default_value = "plain")]
         output: CountOutput,
@@ -90,16 +91,20 @@ impl Args {
                 text,
                 file,
             } => {
+                let model = model.as_deref().unwrap_or_else(|| {
+                    eprintln!("tiktoken: warning: no model specified, assuming {DEFAULT_MODEL}");
+                    DEFAULT_MODEL
+                });
                 // Resolve the model before blocking on a possibly unbounded pipe.
-                let count = engine.counter(&model)?;
+                let count = engine.counter(model)?;
                 let input = read_input(text, file, stdin)?;
                 let token_count = count(&input);
                 if matches!(output, CountOutput::Plain) {
                     return Ok(token_count.to_string());
                 }
-                let context_size = engine.context_size(&model);
+                let context_size = engine.context_size(model);
                 Ok(serde_json::to_string(&Count {
-                    model: &model,
+                    model,
                     token_count,
                     context_size,
                     remaining_tokens: context_size.map(|n| n.saturating_sub(token_count)),
