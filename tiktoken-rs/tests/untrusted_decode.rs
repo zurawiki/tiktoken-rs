@@ -7,7 +7,7 @@ fn split_decode_reports_unknown_tokens_without_losing_valid_neighbors() {
     let mut tokens = valid.clone();
     tokens.insert(1, Rank::MAX);
 
-    let mut decoded = bpe._decode_native_and_split(tokens);
+    let mut decoded = bpe.try_decode_native_and_split(tokens);
     assert_eq!(
         decoded.next().unwrap().unwrap(),
         bpe.decode_bytes(&valid[..1]).unwrap()
@@ -21,13 +21,24 @@ fn split_decode_reports_unknown_tokens_without_losing_valid_neighbors() {
 fn split_decode_can_collect_errors_and_empty_input() {
     let bpe = cl100k_base_singleton();
     let result = bpe
-        ._decode_native_and_split(vec![Rank::MAX])
+        .try_decode_native_and_split(vec![Rank::MAX])
         .collect::<Result<Vec<_>, _>>();
     assert_eq!(result.unwrap_err().token, Rank::MAX);
     assert!(
-        bpe._decode_native_and_split(vec![])
+        bpe.try_decode_native_and_split(vec![])
             .collect::<Result<Vec<_>, _>>()
             .unwrap()
             .is_empty()
     );
+}
+
+#[test]
+fn split_decode_preserves_the_published_iterator_type_and_boundaries() {
+    let bpe = cl100k_base_singleton();
+    let tokens = bpe.encode_with_special_tokens("hello <|endoftext|>世界");
+    let pieces: Vec<Vec<u8>> = bpe._decode_native_and_split(tokens.clone()).collect();
+    assert_eq!(pieces.len(), tokens.len());
+    for (piece, id) in pieces.iter().zip(tokens) {
+        assert_eq!(*piece, bpe.decode_bytes(&[id]).unwrap());
+    }
 }
