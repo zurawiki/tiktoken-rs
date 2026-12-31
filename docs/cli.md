@@ -31,7 +31,11 @@ Options belong to their command. Place output flags after the resource, as in `g
 Long options accept a separate value or `--option=value`. Repeated value flags,
 extra operands, unknown formats and missing subcommands are usage errors.
 With no arguments, `tiktoken` runs `count` when stdin is piped or redirected.
-On an interactive terminal it displays usage on stderr and exits 2.
+On an interactive terminal a bare invocation displays usage and exits 2.
+Leading count options (`-m`, `-o`, `-t` or their long forms), `-` and `--`
+also imply `count`. For example, `echo 'Hello world' | tiktoken -m gpt2`
+counts three tokens including the newline. Use `count FILE` or `-- FILE`
+for a filename in first position.
 
 ## Tokenizer selection
 

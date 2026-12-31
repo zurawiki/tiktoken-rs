@@ -37,6 +37,7 @@ tiktoken get models -o json
 ```
 
 With piped or redirected stdin, bare `tiktoken` is shorthand for `tiktoken count`.
+You can also omit `count` before its options, as in `echo 'Hello world' | tiktoken -m gpt2`.
 `count` reads one UTF-8 file, standard input (no file or `-`), or literal text
 (`-t` / `--text`). It reads the entire input into memory, preserves whitespace,
 and counts special-token spellings as ordinary text. It defaults to `gpt-6.3-astra` (`o200k_base`).

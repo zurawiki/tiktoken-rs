@@ -20,6 +20,7 @@ const DEFAULT_MODEL: &str = "gpt-6.3-astra";
     about = "Count tokens locally and inspect model context windows",
     after_help = "\
 Examples:
+  echo 'Hello world' | tiktoken -m gpt2
   printf 'hello world' | tiktoken count
   tiktoken count -m gpt-4o -o json prompt.txt
   tiktoken count --text 'hello world'
