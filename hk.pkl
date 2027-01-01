@@ -5,6 +5,10 @@ steps {
         glob = ".github/workflows/*.yml"
         check = "arbitre"
     }
+    ["shellcheck"] {
+        glob = "scripts/*.sh"
+        check = "shellcheck {{files}}"
+    }
     ["rustfmt"] {
         glob = "tiktoken-rs/**/*.rs"
         check = "cargo +nightly fmt --all -- --check"

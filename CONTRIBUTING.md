@@ -200,8 +200,8 @@ This guide is based on the **contributing-gen**. [Make your own](https://github.
 ## Local workflow checks
 
 With [mise](https://mise.jdx.dev/) and Rust nightly with rustfmt installed,
-run `mise install` and `mise run check`. This runs hk with Arbitre for GitHub
-Actions and rustfmt for Rust. No Git hook installation is required.
+run `mise install` and `hk check --all`. This runs hk with Arbitre for GitHub
+Actions, ShellCheck for scripts and rustfmt for Rust. No Git hook installation is required.
 
 ## Updating model support
 
