@@ -1,0 +1,4 @@
+# Default builds follow stable. hk and the legacy benches opt into +nightly.
+[toolchain]
+channel = "stable"
+profile = "minimal"
