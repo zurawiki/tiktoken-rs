@@ -1,0 +1,3 @@
+# Each process can build its own copies of the tokenizer vocabularies.
+[profile.default]
+test-threads = 2

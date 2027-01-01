@@ -134,9 +134,17 @@ Enhancement suggestions are tracked as [GitHub issues](https://github.com/zurawi
 
 ### Your First Code Contribution
 
-This project is written as one or more Cargo crates. See the Rust website for setting up your development environment.
+Install [rustup](https://rustup.rs/) and [mise](https://mise.jdx.dev/).
+Activate mise in your shell and run these commands from the repository root
+after reviewing the mise configuration.
 
-<https://www.rust-lang.org/learn/get-started>
+```sh
+git submodule update --init --recursive
+rustup toolchain install stable --component llvm-tools-preview
+rustup toolchain install nightly --profile minimal --component rustfmt,clippy
+mise trust
+mise install
+```
 
 ### Rust toolchains
 
@@ -153,15 +161,26 @@ The test matrix sets `RUSTUP_TOOLCHAIN` so the minimum-version job overrides
 `CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback cargo +1.85.0 test --all-features`
 in a fresh checkout with that toolchain installed.
 
-For running commands, we use the [`just`](https://just.systems/man/en/) runner.
+For everyday checks, run
 
-Some commands to know:
+```sh
+hk check --all
+cargo test --all-features
+```
 
-- `just run` or `just r [...]` to run the main binary
+Use `hk fix --all` to apply Rust formatting and Clippy fixes. Git hook
+installation is optional.
 
-- `just test` or `just t` to run all tests
+The [quality job](.github/workflows/ci.yml) lists the Cargo commands
+for feature combinations, dependency checks, PR API comparisons and coverage.
+Run `cargo llvm-cov nextest --all-features --html` to generate
+`target/llvm-cov/html/index.html`. Doctests run separately in the regular test suite.
 
-- `just fix` to format code and address and any lint issues before uploading your changes.
+Run `PROPTEST_CASES=1024 cargo test --test properties` for additional Unicode,
+ASCII and repeated-input cases. Commit any generated
+`tiktoken-rs/tests/properties.regressions` file with the fix to replay failures.
+Use `cargo build --profile profiling --features cli` for optimized binaries
+with debug symbols.
 
 ### Improving The Documentation
 
@@ -184,10 +203,6 @@ succeeds, GitHub creates the `v<version>` tag and release at the tested commit.
 
 ## Styleguides
 
-Use `just fix` to format code and address and any lint issues before uploading your changes.
-
-We use `rust fmt` and `clippy` with a default configuration.
-
 ### Commit Messages
 
 Commit messages should follow "The Seven Rules of a great Git commit message" listed in <https://cbea.ms/git-commit/#seven-rules>
@@ -196,12 +211,6 @@ Commit messages should follow "The Seven Rules of a great Git commit message" li
 ## Attribution
 
 This guide is based on the **contributing-gen**. [Make your own](https://github.com/bttger/contributing-gen)!
-
-## Local workflow checks
-
-With [mise](https://mise.jdx.dev/) and Rust nightly with rustfmt installed,
-run `mise install` and `hk check --all`. This runs hk with Arbitre for GitHub
-Actions, ShellCheck for scripts and rustfmt for Rust. No Git hook installation is required.
 
 ## Updating model support
 
