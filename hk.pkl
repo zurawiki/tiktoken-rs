@@ -6,7 +6,7 @@ steps {
         check = "arbitre"
     }
     ["shellcheck"] {
-        glob = "scripts/*.sh"
+        glob = List("scripts/*.sh", "perf/*.sh")
         check = "shellcheck {{files}}"
     }
     ["rustfmt"] {
