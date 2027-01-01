@@ -55,12 +55,6 @@ Weekly and manual runs compare HEAD with its first parent, adding CLI and
 library timings. Timing and memory deltas never block a PR. Failed commands,
 invalid measurements and fixture mismatches fail the job.
 
-After installing the tools above, reproduce a run from the repository root
-with the default Cargo target directories.
-
-```sh
-perf/measure.sh target/results --timings
-```
-
-Omit `--timings` for the PR suite. To check run-to-run variation, measure the
-same revision into two fresh directories and compare corresponding JSON files.
+Run the individual commands above and in the [CLI guide](CLI.md) to reproduce
+measurements locally. The workflow uses Gungraun and Hyperfine JSON exports
+to build the CLI comparison tables.
