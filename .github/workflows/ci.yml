@@ -149,7 +149,7 @@ jobs:
 
     publish:
         name: Publish to crates.io
-        needs: [test, checks, should-publish]
+        needs: [test, checks, quality, should-publish]
         if: needs.should-publish.outputs.publish_tag != ''
         timeout-minutes: 30
         runs-on: ubuntu-latest
