@@ -10,3 +10,5 @@ Cargo.lock
 **/*.rs.bk
 
 dhat-heap.json
+/perf/target/
+!perf/Cargo.lock

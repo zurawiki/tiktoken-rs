@@ -1,0 +1,11 @@
+[workspace]
+
+[package]
+name = "tokenizer-perf"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+tiktoken-rs = { path = "../tiktoken-rs" }
+serde_json = "1"
