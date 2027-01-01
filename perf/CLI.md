@@ -37,3 +37,24 @@ hyperfine --shell=none --runs 5 --metrics time_wall_clock,memory_peak_resident \
   'target/release/tiktoken encode -e {enc} -o json perf/fixtures/mixed.txt' \
   'target/release/tiktoken decode -e {enc} perf/fixtures/{enc}.json'
 ```
+
+## GitHub Actions
+
+The `CLI checks` job runs on pull requests, pushes to main, scheduled CI
+and manual CI runs. It tests the release CLI and measures all six cases on
+the same runner with the same fixtures and benchmark code. The base is the
+target of the PR merge, or the first parent of the selected commit for
+other runs.
+
+The Actions job summary shows instruction counts, median wall time and
+median peak RSS for both revisions. Performance changes are advisory.
+Test failures, failed commands and missing or invalid measurements fail
+the check and block publication.
+
+Check the current PR or start a manual run after the workflow lands on main.
+
+```sh
+gh pr checks --watch
+gh workflow run ci.yml --ref main
+gh run list --workflow ci.yml --event workflow_dispatch
+```
