@@ -12,12 +12,13 @@ cargo build --release --features cli
 
 ## Instructions
 
-Install Valgrind and the matching [Gungraun](https://gungraun.github.io/gungraun/)
+Install Valgrind. On Linux, mise installs the matching prebuilt
+[Gungraun](https://gungraun.github.io/gungraun/)
 runner. The benchmark has its own Cargo workspace so the library and its
 MSRV tests do not depend on Gungraun.
 
 ```sh
-cargo install --locked gungraun-runner --version 0.20.2
+mise install github:gungraun/gungraun
 cargo bench --locked --manifest-path perf/cli/Cargo.toml
 ```
 
@@ -46,6 +47,8 @@ the same runner with the same fixtures and benchmark code. The base is the
 target of the PR merge, or the first parent of the selected commit for
 other runs.
 
+Gungraun saves a named baseline using the base binary selected by
+`TIKTOKEN_BIN`. Hyperfine runs both revisions with its parameter lists.
 The Actions job summary shows instruction counts, median wall time and
 median peak RSS for both revisions. Performance changes are advisory.
 Test failures, failed commands and missing or invalid measurements fail

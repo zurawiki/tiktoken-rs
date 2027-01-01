@@ -129,47 +129,28 @@ jobs:
             - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
             - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
               with:
-                  install_args: hyperfine jq
+                  install_args: hyperfine jq github:gungraun/gungraun
             - run: cargo test --release --features cli --test cli
             - run: sudo apt-get update && sudo apt-get install -y valgrind
-            - run: cargo install --locked gungraun-runner --version 0.20.2 --debug
-            - name: Measure both revisions with the same CLI benchmarks
-              shell: bash
-              run: |
-                  # HEAD^1 is the target of the PR merge or the previous commit on main.
-                  mkdir "$RUNNER_TEMP/base"
-                  git archive HEAD^1 Cargo.toml tiktoken-rs | tar -x -C "$RUNNER_TEMP/base"
-                  git archive HEAD perf/cli perf/fixtures | tar -x -C "$RUNNER_TEMP/base"
-                  cp Cargo.lock "$RUNNER_TEMP/base/"
-                  for side in base candidate; do
-                      cd "$GITHUB_WORKSPACE"
-                      if [[ "$side" == base ]]; then
-                          cd "$RUNNER_TEMP/base"
-                      fi
-                      cargo build --release --features cli
-                      cargo bench --locked --manifest-path perf/cli/Cargo.toml -- --output-format=json |
-                          jq -es 'map({(.id): {instructions: .profiles[0].data.total.metrics.Ir.values.new}})
-                              | add | select(length == 6)' > "$RUNNER_TEMP/$side-ir.json"
-                      hyperfine --shell=none --runs 5 --metrics time_wall_clock,memory_peak_resident \
-                          -L enc cl100k_base,o200k_base --export-json "$RUNNER_TEMP/$side.json" \
-                          'target/release/tiktoken count -e {enc} perf/fixtures/mixed.txt' \
-                          'target/release/tiktoken encode -e {enc} -o json perf/fixtures/mixed.txt' \
-                          'target/release/tiktoken decode -e {enc} perf/fixtures/{enc}.json'
-                      jq -e '.results | map({(.command): {
-                          ns: (.summary.time_wall_clock.median * 1e9 | round),
-                          peak_rss_kib: (.summary.memory_peak_resident.median / 1024)
-                      }}) | add | select(length == 6)' "$RUNNER_TEMP/$side.json" > "$RUNNER_TEMP/$side-time.json"
-                  done
-            - name: Report CLI changes
-              shell: bash
-              run: |
-                  {
-                      echo "Comparing $(git rev-parse --short HEAD^1) with $(git rev-parse --short HEAD). Performance changes are advisory."
-                      echo
-                      jq -sr -f perf/report.jq "$RUNNER_TEMP/base-ir.json" "$RUNNER_TEMP/candidate-ir.json"
-                      echo
-                      jq -sr -f perf/report.jq "$RUNNER_TEMP/base-time.json" "$RUNNER_TEMP/candidate-time.json"
-                  } >> "$GITHUB_STEP_SUMMARY"
+            - name: Check out the PR target or previous commit
+              run: git worktree add --detach target/base HEAD^1
+            - run: cp Cargo.lock target/base/
+            - run: cargo build --release --features cli --manifest-path target/base/Cargo.toml
+            - name: Save base instruction counts
+              env:
+                  TIKTOKEN_BIN: ${{ github.workspace }}/target/base/target/release/tiktoken
+              run: cargo bench --locked --manifest-path perf/cli/Cargo.toml -- --save-baseline=base
+            - name: Compare instructions with Gungraun
+              run: cargo bench --locked --manifest-path perf/cli/Cargo.toml -- --baseline=base --output-format=json > instructions.json
+            - name: Measure wall time and peak RSS with Hyperfine
+              run: >-
+                  hyperfine --shell=none --runs 5 --metrics time_wall_clock,memory_peak_resident
+                  -L rev target/base,. -L enc cl100k_base,o200k_base --export-json timings.json
+                  '{rev}/target/release/tiktoken count -e {enc} perf/fixtures/mixed.txt'
+                  '{rev}/target/release/tiktoken encode -e {enc} -o json perf/fixtures/mixed.txt'
+                  '{rev}/target/release/tiktoken decode -e {enc} perf/fixtures/{enc}.json'
+            - name: Report advisory CLI changes
+              run: jq -sr --slurpfile timings timings.json -f perf/report.jq instructions.json >> "$GITHUB_STEP_SUMMARY"
 
     should-publish:
         name: Check crates.io for the current version
