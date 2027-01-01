@@ -11,11 +11,18 @@ steps {
         check = "arbitre"
     }
     ["shellcheck"] {
-        glob = "scripts/*.sh"
+        glob = List("scripts/*.sh", "perf/*.sh")
         check = "shellcheck {{files}}"
     }
     ["rustfmt"] {
         glob = "tiktoken-rs/**/*.rs"
         check = "cargo +nightly fmt --all -- --check"
+        fix = "cargo +nightly fmt --all"
+    }
+    ["clippy"] {
+        glob = List("tiktoken-rs/**/*.rs", "tiktoken-rs/Cargo.toml", "Cargo.toml")
+        check = "cargo +nightly clippy --all-features --all-targets -- -D warnings --allow deprecated"
+        fix = "cargo +nightly clippy --all-features --all-targets --fix --allow-dirty --allow-staged -- -D warnings --allow deprecated"
+        exclusive = true
     }
 }
