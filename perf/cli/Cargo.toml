@@ -1,0 +1,15 @@
+[workspace]
+
+[package]
+name = "tiktoken-cli-bench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dev-dependencies]
+gungraun = "=0.20.2"
+
+[[bench]]
+name = "cli"
+path = "cli.rs"
+harness = false
