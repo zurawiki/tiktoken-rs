@@ -10,7 +10,7 @@ cargo bench --locked --manifest-path perf/library/Cargo.toml --bench native
 Divan reports time and allocation statistics per call. Its allocation
 profiler is active during timing, so compare runs with the same settings.
 The peak allocation figures describe memory allocated during the operation.
-They exclude the loaded vocabulary and other pre-existing allocations.
+They exclude pre-existing allocations such as a warmed vocabulary.
 
 On Linux, install Valgrind and use mise for the matching Gungraun runner.
 
@@ -19,11 +19,36 @@ mise install github:gungraun/gungraun
 cargo bench --locked --manifest-path perf/library/Cargo.toml --bench instructions
 ```
 
-Gungraun counts instructions with Callgrind. Both suites exercise
-`count_ordinary`, `encode_ordinary` and `decode` for cl100k_base and o200k_base.
-Setup loads the singleton, checks the fixed token IDs and decoded text,
-and warms each operation. Each measurement covers one library call.
-Decode uses the fixture IDs directly. No CLI process is launched.
+Gungraun counts instructions with Callgrind. The two suites cover 55
+library cases. Each encoding (cl100k_base and o200k_base) has 27 cases.
+
+| Operation | Inputs |
+| --- | --- |
+| Construct a fresh tokenizer | One vocabulary per call |
+| Count, encode and decode | Short fixture, 256 copies of it and three long agent contexts |
+| Encode with special tokens | The fixture including the end-of-text marker |
+| Count up to 300 tokens | 1 copy fits. 32, 256 and 2048 copies exceed the limit. |
+| Encode a single repeated piece | 99, 100 and 101 bytes around the BPE cutoff, then 1, 2 and 4 KiB |
+
+The final case counts a GPT-4o chat message. Except for construction,
+setup warms the tokenizer and validates results outside the measured call.
+Each decode receives precomputed token IDs. Divan limits construction to
+five samples of one tokenizer each.
+
+## Long agent contexts
+
+Each synthetic context is generated deterministically before measurement.
+Both revisions process the same bytes. The token counts below are reference
+values for sizing the workloads.
+
+| Context | Contents | Bytes | cl100k tokens | o200k tokens |
+| --- | --- | ---: | ---: | ---: |
+| Coding | Debugging transcript, SQL patch and 512 log entries | 57,023 | 19,681 | 19,682 |
+| I18n | Translation review with 384 JSON records in eight languages | 71,988 | 24,424 | 16,648 |
+| Office | Budget email, meeting notes and 1,024 CSV invoices | 61,812 | 29,809 | 29,209 |
+
+Count and encode consume the entire text. Decode uses the corresponding
+token IDs prepared during setup.
 
 ## CI
 
