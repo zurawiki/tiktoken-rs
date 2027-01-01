@@ -36,17 +36,14 @@ jobs:
             - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
             - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
               with:
-                  install_args: jq hyperfine
+                  install_args: jq
             - run: sudo apt-get update && sudo apt-get install -y valgrind clang libclang-dev
-            - run: cargo install --locked gungraun-runner --version 0.20.2 --debug
             - name: Measure both revisions with the candidate harness
               shell: bash
               run: |
                   mkdir "$RUNNER_TEMP/base"
                   git archive "$BASE" Cargo.toml tiktoken-rs | tar -x -C "$RUNNER_TEMP/base"
                   git archive HEAD perf | tar -x -C "$RUNNER_TEMP/base"
-                  cargo generate-lockfile
-                  cp Cargo.lock "$RUNNER_TEMP/base/"
                   for side in candidate base; do
                       if [[ "$side" == base ]]; then
                           cd "$RUNNER_TEMP/base"
@@ -55,9 +52,6 @@ jobs:
                       cargo update --workspace --manifest-path perf/Cargo.toml
                       out="$RUNNER_TEMP/$side-results"
                       mkdir "$out"
-                      cargo build --release --features cli
-                      cargo bench --locked --manifest-path perf/cli/Cargo.toml -- --output-format=json |
-                          jq -es 'select(length == 6) | map({(.id): {instructions: .profiles[0].data.total.metrics.Ir.values.new}}) | add' > "$out/cli-ir.json"
 
                       probe=(--release --locked --manifest-path perf/Cargo.toml)
                       cargo run "${probe[@]}" --features dhat > "$out/heap.json"
@@ -66,15 +60,6 @@ jobs:
 
                       if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
                           cargo run "${probe[@]}" > "$out/library-time.json"
-                          hyperfine --shell=none --runs 5 --metrics time_wall_clock,memory_peak_resident \
-                              -L enc cl100k_base,o200k_base --export-json "$RUNNER_TEMP/timing.json" \
-                              'target/release/tiktoken count -e {enc} perf/fixtures/mixed.txt' \
-                              'target/release/tiktoken encode -e {enc} -o json perf/fixtures/mixed.txt' \
-                              'target/release/tiktoken decode -e {enc} perf/fixtures/{enc}.json'
-                          jq -e '.results | select(length == 6) | map({(.command): {
-                              ns: (.summary.time_wall_clock.median * 1e9 | round),
-                              peak_rss_kib: (.summary.memory_peak_resident.median / 1024)
-                          }}) | add' "$RUNNER_TEMP/timing.json" > "$out/cli-time.json"
                       fi
                   done
             - name: Report changes per operation
@@ -88,6 +73,6 @@ jobs:
                           echo
                           echo "### $(basename "$file" .json)"
                           echo
-                          jq -sr -f perf/report.jq "$RUNNER_TEMP/base-results/${file##*/}" "$file"
+                          jq -sr -f perf/compare.jq "$RUNNER_TEMP/base-results/${file##*/}" "$file"
                       done
                   } >> "$GITHUB_STEP_SUMMARY"

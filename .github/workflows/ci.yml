@@ -2,6 +2,7 @@ name: CI
 
 on:
     pull_request:
+    workflow_dispatch:
     push:
         branches:
             - main
@@ -114,6 +115,55 @@ jobs:
                   cargo llvm-cov report --summary-only | tee -a "$GITHUB_STEP_SUMMARY"
                   echo '```' >> "$GITHUB_STEP_SUMMARY"
 
+    cli:
+        name: CLI checks
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+              with:
+                  persist-credentials: false
+            - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+            - run: cargo test --release --features cli --test cli
+
+    library:
+        name: Library benchmarks
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        env:
+            GUNGRAUN_HOME: ${{ github.workspace }}/target/gungraun
+        steps:
+            - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+              with:
+                  persist-credentials: false
+                  fetch-depth: 2
+            - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+            - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+              with:
+                  install_args: jq github:gungraun/gungraun
+            - run: sudo apt-get update && sudo apt-get install -y valgrind
+            - name: Check out the PR target or previous commit
+              run: git worktree add --detach target/base HEAD^1
+            - name: Use identical benchmark code and fixtures
+              run: git -C target/base restore --source="$GITHUB_SHA" -- perf/library perf/fixtures
+            - run: cargo update --workspace --manifest-path target/base/perf/library/Cargo.toml
+            - name: Save base instruction counts
+              run: cargo bench --locked --manifest-path target/base/perf/library/Cargo.toml --bench instructions -- --save-baseline=base
+            - name: Compare library instructions
+              shell: bash
+              run: >-
+                  cargo bench --locked --manifest-path perf/library/Cargo.toml --bench instructions -- --baseline=base --output-format=json |
+                  jq -sr -f perf/report.jq >> "$GITHUB_STEP_SUMMARY"
+            - name: Report library timings and allocations
+              shell: bash
+              run: |
+                  {
+                      echo '### Base'
+                      cargo bench --locked --manifest-path target/base/perf/library/Cargo.toml --bench native | sed 's/^/    /'
+                      echo '### Candidate'
+                      cargo bench --locked --manifest-path perf/library/Cargo.toml --bench native | sed 's/^/    /'
+                  } >> "$GITHUB_STEP_SUMMARY"
+
     should-publish:
         name: Check crates.io for the current version
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'zurawiki/tiktoken-rs'
@@ -148,7 +198,7 @@ jobs:
 
     publish:
         name: Publish to crates.io
-        needs: [test, checks, quality, should-publish]
+        needs: [test, checks, quality, cli, library, should-publish]
         if: needs.should-publish.outputs.publish_tag != ''
         timeout-minutes: 30
         runs-on: ubuntu-latest

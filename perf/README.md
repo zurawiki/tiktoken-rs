@@ -1,6 +1,6 @@
 # Tokenizer performance
 
-See [CLI measurements](CLI.md) and [report comparisons](REPORT.md).
+See [warm library benchmarks](library/README.md) and [report comparisons](REPORT.md).
 
 ## Library timings
 
@@ -25,7 +25,7 @@ Each operation opens its own DHAT profile on the single benchmark thread.
 Allocated bytes include temporary storage. Live bytes include the returned
 tokenizer, string or token vector before it is dropped. Peak heap excludes
 pre-existing inputs and warmed tokenizer storage. These figures measure
-Rust allocator requests, independently of CLI process RSS.
+Rust allocator requests for the selected operation.
 
 ## Executed instructions
 
@@ -51,10 +51,6 @@ package versions are refreshed to accommodate release bumps. Each side builds
 in its own directory.
 
 On relevant PRs, the Actions summary shows instructions and heap measurements.
-Weekly and manual runs compare HEAD with its first parent, adding CLI and
+Weekly and manual runs compare HEAD with its first parent, adding
 library timings. Timing and memory deltas never block a PR. Failed commands,
 invalid measurements and fixture mismatches fail the job.
-
-Run the individual commands above and in the [CLI guide](CLI.md) to reproduce
-measurements locally. The workflow uses Gungraun and Hyperfine JSON exports
-to build the CLI comparison tables.
