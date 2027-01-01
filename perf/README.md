@@ -24,3 +24,17 @@ Allocated bytes include temporary storage. Live bytes include the returned
 tokenizer, string or token vector before it is dropped. Peak heap excludes
 pre-existing inputs and warmed tokenizer storage. These figures measure
 Rust allocator requests, independently of CLI process RSS.
+
+## Executed instructions
+
+Install jq, Valgrind, Clang and libclang on Linux. Use a separate build from DHAT.
+
+```sh
+cargo build --release --locked --manifest-path perf/Cargo.toml --features valgrind-requests
+perf/instructions.sh perf/target/release/tokenizer-perf
+```
+
+The Gungraun project's Valgrind client requests enable Callgrind only around
+each library operation. Every sample dumps a numbered profile.
+The Ir event counts executed instructions, which
+can change independently of elapsed time.

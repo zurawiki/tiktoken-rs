@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 use std::hint::black_box;
-#[cfg(not(feature = "dhat"))]
+#[cfg(not(any(feature = "dhat", feature = "valgrind-requests")))]
 use std::time::Instant;
 use tiktoken_rs::{
     ChatCompletionRequestMessage, CoreBPE, cl100k_base, num_tokens_from_messages, o200k_base,
@@ -8,7 +8,7 @@ use tiktoken_rs::{
 
 const MIXED: &str = include_str!("../fixtures/mixed.txt");
 
-#[cfg(not(feature = "dhat"))]
+#[cfg(not(any(feature = "dhat", feature = "valgrind-requests")))]
 fn sample<T>(mut run: impl FnMut() -> T) -> (T, Value) {
     let mut times = [0; 9];
     for elapsed in &mut times {
@@ -127,5 +127,28 @@ fn sample<T>(mut run: impl FnMut() -> T) -> (T, Value) {
             "peak_heap_bytes": stats.max_bytes,
             "live_bytes": stats.curr_bytes,
         }),
+    )
+}
+
+#[cfg(all(feature = "valgrind-requests", not(feature = "dhat")))]
+fn sample<T>(mut run: impl FnMut() -> T) -> (T, Value) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use valgrind_requests::{callgrind, valgrind};
+
+    // Callgrind numbers client-request dumps from one in this process.
+    static PART: AtomicUsize = AtomicUsize::new(1);
+    assert_ne!(
+        valgrind::running_on_valgrind(),
+        0,
+        "use perf/instructions.py"
+    );
+    callgrind::start_instrumentation();
+    callgrind::zero_stats();
+    let output = black_box(run());
+    callgrind::dump_stats();
+    callgrind::stop_instrumentation();
+    (
+        output,
+        json!({"part": PART.fetch_add(1, Ordering::Relaxed)}),
     )
 }
