@@ -1,0 +1,74 @@
+name: Performance
+
+on:
+    pull_request:
+        paths:
+            - "tiktoken-rs/**"
+            - "Cargo.toml"
+            - "perf/**"
+            - ".github/workflows/performance.yml"
+            - "mise.toml"
+            - "rust-toolchain.toml"
+    workflow_dispatch:
+    schedule:
+        - cron: "14 5 * * 1"
+
+permissions:
+    contents: read
+
+concurrency:
+    group: performance-${{ github.event.pull_request.number || github.run_id }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+    compare:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        env:
+            # The first parent is the actual base of a PR merge, or the previous revision on main.
+            BASE: HEAD^1
+            CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
+        steps:
+            - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+              with:
+                  persist-credentials: false
+                  fetch-depth: 2
+            - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+            - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+              with:
+                  install_args: jq hyperfine
+            - run: sudo apt-get update && sudo apt-get install -y valgrind clang libclang-dev
+            - name: Measure both revisions with the candidate harness
+              shell: bash
+              run: |
+                  mkdir "$RUNNER_TEMP/base"
+                  git archive "$BASE" Cargo.toml tiktoken-rs | tar -x -C "$RUNNER_TEMP/base"
+                  git archive HEAD perf | tar -x -C "$RUNNER_TEMP/base"
+                  cargo generate-lockfile
+                  cp Cargo.lock "$RUNNER_TEMP/base/"
+                  args=()
+                  if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+                      args+=(--timings)
+                  fi
+                  for side in candidate base; do
+                      if [[ "$side" == base ]]; then
+                          cd "$RUNNER_TEMP/base"
+                      fi
+                      # Refresh local package versions after a release bump.
+                      cargo update --workspace --manifest-path perf/Cargo.toml
+                      perf/measure.sh "$RUNNER_TEMP/$side-results" "${args[@]}"
+                  done
+            - name: Report changes per operation
+              shell: bash
+              run: |
+                  {
+                      echo "Comparing $(git rev-parse --short "$BASE") with $(git rev-parse --short HEAD)"
+                      echo
+                      echo "$(rustc -V) · $(valgrind --version) · positive changes mean increases"
+                      for file in "$RUNNER_TEMP"/candidate-results/*.json; do
+                          echo
+                          echo "### $(basename "$file" .json)"
+                          echo
+                          jq -sr -f perf/report.jq "$RUNNER_TEMP/base-results/${file##*/}" "$file"
+                      done
+                  } >> "$GITHUB_STEP_SUMMARY"

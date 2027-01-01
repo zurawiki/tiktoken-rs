@@ -1,5 +1,7 @@
 # Tokenizer performance
 
+See [CLI measurements](CLI.md) and [report comparisons](REPORT.md).
+
 ## Library timings
 
 ```sh
@@ -38,3 +40,27 @@ The Gungraun project's Valgrind client requests enable Callgrind only around
 each library operation. Every sample dumps a numbered profile.
 The Ir event counts executed instructions, which
 can change independently of elapsed time.
+
+## CI and local reproduction
+
+The [performance workflow](../.github/workflows/performance.yml) runs the
+candidate harness against the PR merge commit and its base in one Ubuntu job.
+Both sides use the same stable compiler, Valgrind install and starting lockfiles.
+Cargo may resolve different dependencies when a manifest changes. Local
+package versions are refreshed to accommodate release bumps. Each side builds
+in its own directory.
+
+On relevant PRs, the Actions summary shows instructions and heap measurements.
+Weekly and manual runs compare HEAD with its first parent, adding CLI and
+library timings. Timing and memory deltas never block a PR. Failed commands,
+invalid measurements and fixture mismatches fail the job.
+
+After installing the tools above, reproduce a run from the repository root
+with the default Cargo target directories.
+
+```sh
+perf/measure.sh target/results --timings
+```
+
+Omit `--timings` for the PR suite. To check run-to-run variation, measure the
+same revision into two fresh directories and compare corresponding JSON files.
