@@ -104,9 +104,8 @@ jobs:
             - run: cargo machete
             - name: Compare public API with the PR base
               if: github.event_name == 'pull_request'
-              env:
-                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
-              run: cargo semver-checks --all-features --baseline-rev "$BASE_SHA"
+              # Compare against the actual first parent of the checked-out PR merge.
+              run: cargo semver-checks --all-features --baseline-rev "$(git rev-parse HEAD^1)"
             - run: cargo llvm-cov nextest --all-features --no-report
             - name: Report coverage
               shell: bash
