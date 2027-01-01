@@ -487,3 +487,30 @@ fn selectors_are_mutually_exclusive_in_both_orders() {
             .contains("get encodings")
     );
 }
+
+#[test]
+fn mixed_text_matches_fixed_token_ids() {
+    let text = include_str!("../../perf/fixtures/mixed.txt");
+    for (encoding, json) in [
+        (
+            "cl100k_base",
+            include_str!("../../perf/fixtures/cl100k_base.json"),
+        ),
+        (
+            "o200k_base",
+            include_str!("../../perf/fixtures/o200k_base.json"),
+        ),
+    ] {
+        let expected: Vec<u32> = serde_json::from_str(json).unwrap();
+        let encoded = success(&["encode", "-e", encoding, "-o", "json"], text.as_bytes());
+        assert_eq!(
+            serde_json::from_str::<Vec<u32>>(&encoded).unwrap(),
+            expected
+        );
+        assert_eq!(
+            success(&["count", "-e", encoding], text.as_bytes()),
+            format!("{}\n", expected.len())
+        );
+        assert_eq!(success(&["decode", "-e", encoding], json.as_bytes()), text);
+    }
+}

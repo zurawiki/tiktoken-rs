@@ -1,0 +1,21 @@
+[workspace]
+
+[package]
+name = "tokenizer-bench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dev-dependencies]
+tiktoken-rs = { path = "../../tiktoken-rs" }
+divan = "0.1.21"
+gungraun = "=0.20.2"
+serde_json = "1"
+
+[[bench]]
+name = "instructions"
+harness = false
+
+[[bench]]
+name = "native"
+harness = false

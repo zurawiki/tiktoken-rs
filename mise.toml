@@ -9,3 +9,5 @@ cargo-deny = "0.22.3"
 "github:obi1kenobi/cargo-semver-checks" = "0.52.0"
 hk = "2.12.0"
 "github:jdx/arbitre" = "3.2.0"
+jq = "1.8.1"
+"github:gungraun/gungraun" = { version = "0.20.2", os = ["linux"] }
